@@ -1,0 +1,18 @@
+# Derleme çıktıları
+build/
+.gradle/
+.kotlin/
+local.properties
+.idea/
+*.iml
+# Uygulama paketleri (MacroDroid.apk dahil) yüklenmez
+*.apk
+*.aab
+*.dex
+# İmza anahtarları ve gizli bilgiler
+*.jks
+*.keystore
+keystore.properties
+.env
+# Ham analiz çıktıları
+analiz/
