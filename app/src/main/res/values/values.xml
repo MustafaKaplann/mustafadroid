@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">mustafadroid</string>
+    <color name="icon_background">#1F2A44</color>
+    <style name="Theme.App" parent="android:Theme.Material.NoActionBar" />
+</resources>

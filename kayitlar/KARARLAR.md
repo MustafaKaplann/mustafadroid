@@ -19,3 +19,14 @@ Her karar: ne seçildi, neden, kim karar verdi. Değişen karar silinmez; yeni k
 ## K-004 · Her şey kayıt altına alınır (2026-12-22)
 - **Karar veren:** Mustafa.
 - **Kapsam:** Değişiklikler, ayrıntılar, güvenlik açıkları, incelemeler ve yapılan her iş.
+
+## K-005 · Repo gizli, MacroDroid dosyaları yüklenmez (2026-12-22)
+- **Mustafa:** Repo açılıp değişiklikler commit ve push edilebilir.
+- **Claude:** Repo gizli açıldı; APK'lar, ham analiz çıktıları ve imza anahtarları `.gitignore` ile dışarıda.
+
+## K-006 · Uygulama açılışı "kullanım erişimi" ile algılanır (2026-12-22)
+- **Karar veren:** Claude.
+- **Neden:** Erişilebilirlik servisi bütün ekran içeriğini görebilir; bu iş için gereğinden geniş bir yetki. Bedeli: algılama yaklaşık 1,5 saniye gecikebilir.
+
+## K-007 · En düşük Android 8 (API 26), hedef API 36 (2026-12-22)
+- **Karar veren:** Claude. Bildirim kanalları ve ön plan servisi tek yoldan yazılabiliyor.

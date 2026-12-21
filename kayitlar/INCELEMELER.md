@@ -16,3 +16,12 @@ Her inceleme: neye bakıldı, ne bulundu, ne görülemedi.
 - **Kaynak:** github.com/morluto/rea, MIT lisanslı, npm sürümü 7.2.0.
 - **Bulgu:** APK'yı inceler, uygulamaya çevirmez. Android için JADX eklentisi 0.8.0 ve JDK 17+ ister; Windows doğrulaması JDK 21 ile yapılmış. Node 24.22.1 veya üstü gerekir.
 - **Not:** Kullanım koşulları ticari yazılımın korunan kodunu ve varlıklarını kopyalamayı desteklemiyor.
+
+## I-004 · MacroDroid 6.3.6 APK incelemesi (2026-12-22)
+- **Araçlar:** REA 7.2.0 + JADX 0.8.0 (manifest), apksigner, dex dosyalarında ad taraması. APK çalıştırılmadı.
+- **Kimlik:** `com.arlosoft.macrodroid`, sürüm 6.3.6 (903000007), en düşük Android 7 (API 24), hedef API 36.
+- **Büyüklük:** 67.710 sınıf, 9.919 kaynak, 121 izin, 221 ekran, 111 servis, 96 alıcı, 15 sağlayıcı.
+- **Özellikler:** ada göre 154 tetikleyici, 239 eylem, 93 kısıt sınıfı. Bu sınıfların adları gizlenmemiş.
+- **Yapı:** makro = tetikleyici listesi (herhangi biri yeter) + düz eylem listesi (eğer/tekrar açma-kapama eylemleriyle) + kısıtlar. Değişkenler makroya özel veya genel olabiliyor. Kaynak: uygulamadaki `macrodroid-full-llm-schema.yaml`.
+- **Reklam ve analiz bileşenleri:** ByteDance, Yandex, AppMetrica, InMobi, Facebook, Google/Firebase. Bizim uygulamada hiçbiri yok.
+- **İncelenmeyen:** yöntem gövdeleri, ekran görünümleri, yerel kütüphaneler ve çalışma anındaki davranış.
