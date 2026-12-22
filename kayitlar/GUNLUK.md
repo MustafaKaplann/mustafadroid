@@ -63,3 +63,10 @@ Hepsi `C:\Users\Mustafa\mustafadroid-tools` altında; bilgisayardaki mevcut Node
 - Mustafa APK'yı kuramadı: telefon zararlı yazılım uyarısı verdi, "yine de yükle" seçeneği çıkmadı.
 - APK'nın izinleri yeniden okundu: SMS ve erişilebilirlik yok, bildirim okuma servisi var. Ayrıntı: GUVENLIK, G-009.
 - Sıradaki deneme: telefonu kabloyla bağlayıp `adb` ile kurmak. Şu an bağlı cihaz yok.
+
+### Kabloyla kurulum denemesi (03:47 sonrası)
+- Cihaz: Samsung Galaxy M31s (SM-M317F), Android 12 (API 31).
+- İlk iki denemede telefon USB iznini vermemişti; izin sonra geldi.
+- İki kurulum denemesi de zaman aşımına uğradı (100 sn ve 45 sn). Play Protect izin verdi; iki oturum da telefonun kurulum servisinde %90'da kaldı.
+- Aynı anda ölçülen: sistem yükü 17-22, sistem sürecinin belleği 157/159 MB, depolama %99 dolu (1,9 GB boş). Takılmanın nedeni büyük olasılıkla bu; kanıtlanmadı.
+- Sıradaki adım: telefonu yeniden başlatıp tekrar denemek.
