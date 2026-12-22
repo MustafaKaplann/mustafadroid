@@ -58,3 +58,8 @@ Hepsi `C:\Users\Mustafa\mustafadroid-tools` altında; bilgisayardaki mevcut Node
 
 - **Çıktı:** `cikti/mustafadroid-0.1.0.apk` (repoya yüklenmez), SHA-256 `0ffd5504b238dfbe67dadb7f21f9ed3cfecd60ad7a977e7a061d51ffc4a070db`
 - **Yapılmadı:** Uygulama henüz hiçbir telefonda veya emülatörde çalıştırılmadı. Testler yalnızca çekirdeği kapsıyor; servis, eylemler ve ekranlar cihazda denenmeli.
+
+### Telefona kurulum denemesi (03:02)
+- Mustafa APK'yı kuramadı: telefon zararlı yazılım uyarısı verdi, "yine de yükle" seçeneği çıkmadı.
+- APK'nın izinleri yeniden okundu: SMS ve erişilebilirlik yok, bildirim okuma servisi var. Ayrıntı: GUVENLIK, G-009.
+- Sıradaki deneme: telefonu kabloyla bağlayıp `adb` ile kurmak. Şu an bağlı cihaz yok.
