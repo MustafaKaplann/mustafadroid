@@ -13,5 +13,11 @@ Bulunan açıklar, riskler ve alınan önlemler. Kapanan kayıt silinmez, durumu
 | G-007 | 2026-12-22 | Makrolar, değişkenler ve günlük telefonda şifresiz duruyor | orta | Açık: uygulamanın özel klasöründe, yedeklemeye kapalı. Makroya şifre/anahtar yazma |
 | G-008 | 2026-12-22 | APK hata ayıklama (debug) anahtarıyla imzalı | düşük | Açık: kişisel deneme için yeterli, dağıtımdan önce gerçek imza gerekir |
 | G-009 | 2026-12-22 | Telefon 0.1.0 APK'sını "zararlı yazılım" diye engelledi | orta | Açık: olası neden, Play Protect'in tarayıcı/mesajlaşma/dosya yöneticisinden kurulan ve bildirim okuma yetkisi tanımlayan uygulamaları engellemesi. Uyarının tam metni görülmeden kesin değil. Play Protect kapatılmayacak. Güncelleme (03:49): kabloyla kurulumda Play Protect uygulamayı taradı ve izin verdi (Verdict 0, ALLOW). İlk uyarının nedeni hâlâ kesin değil |
+| G-010 | 2026-12-30 | 0.2.0 yeni izinler istiyor: Bluetooth, telefon durumu, arama yapma | orta | Önlem: hiçbiri zorunlu değil, kullanılınca sorulur. Arayan numara okunmaz (arama kaydı izni yok) |
+| G-011 | 2026-12-30 | Bildirim metninden gelen "numara" ile operatör kodu çalıştırılması (`*21*...#`) | yüksek | Önlem: `PhoneNumber` yalnız rakam ve ayraç kabul ediyor, testi var |
+| G-012 | 2026-12-30 | Birbirini tetikleyen makrolar veya kendi yanıtına yanıt veren makro sonsuz döngü kurabilir | orta | Önlem: 10 saniyede 20'den çok başlayan makro kapatılıyor (testi var); yanıttan sonra aynı bildirim 5 saniye yok sayılıyor (cihazda denenmedi) |
+| G-013 | 2026-12-30 | Başkasından gelen yedek dosyası zararlı makro içerebilir | orta | Önlem: yüklenen makrolar kapalı gelir, var olanın üzerine yazmaz (testi var) |
+| G-014 | 2026-12-30 | Yedek dosyası şifresizdir; makronun içindeki adres ve metinleri taşır | orta | Açık: makroya şifre/anahtar yazma, yedeği paylaşırken dikkat et |
+| G-015 | 2026-12-30 | Hızlı ayar kutucuğu kilitli telefonda makro başlatabilirdi | düşük | Önlem: kilitliyken önce kilit açtırılıyor (cihazda denenmedi) |
 
 G-003 için SHA-256: `61c4a11e74ae8b812a066ab922297bcdf24d3cd44916dc87fc0d9791d0d4bc2c`

@@ -25,7 +25,10 @@ class Store(private val context: Context) {
     private val _macros = MutableStateFlow(read("macros", macroSer, emptyList()))
     private val _vars = MutableStateFlow(read("vars", varSer, emptyMap()))
     private val _log = MutableStateFlow(read("log", logSer, emptyList()))
+    private val _paused = MutableStateFlow(File(context.filesDir, "paused").exists())
     val macros = _macros.asStateFlow()
+    /** Ana anahtar: açıkken hiçbir makro kendiliğinden çalışmaz. */
+    val paused = _paused.asStateFlow()
     val vars = _vars.asStateFlow()
     val log = _log.asStateFlow()
 
@@ -35,6 +38,16 @@ class Store(private val context: Context) {
         val old = _macros.value
         _macros.value = if (old.any { it.id == macro.id }) old.map { if (it.id == macro.id) macro else it } else old + macro
         write("macros", macroSer, _macros.value)
+    }
+
+    @Synchronized fun saveAll(list: List<Macro>) {
+        _macros.value = _macros.value + list
+        write("macros", macroSer, _macros.value)
+    }
+
+    @Synchronized fun setPaused(paused: Boolean) {
+        File(context.filesDir, "paused").let { if (paused) it.createNewFile() else it.delete() }
+        _paused.value = paused
     }
 
     @Synchronized fun setEnabled(id: String, enabled: Boolean) {
@@ -49,6 +62,11 @@ class Store(private val context: Context) {
 
     @Synchronized fun setVar(name: String, value: String) {
         _vars.value = _vars.value + (name to value)
+        write("vars", varSer, _vars.value)
+    }
+
+    @Synchronized fun removeVar(name: String) {
+        _vars.value = _vars.value - name
         write("vars", varSer, _vars.value)
     }
 

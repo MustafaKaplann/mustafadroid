@@ -70,3 +70,22 @@ Hepsi `C:\Users\Mustafa\mustafadroid-tools` altında; bilgisayardaki mevcut Node
 - İki kurulum denemesi de zaman aşımına uğradı (100 sn ve 45 sn). Play Protect izin verdi; iki oturum da telefonun kurulum servisinde %90'da kaldı.
 - Aynı anda ölçülen: sistem yükü 17-22, sistem sürecinin belleği 157/159 MB, depolama %99 dolu (1,9 GB boş). Takılmanın nedeni büyük olasılıkla bu; kanıtlanmadı.
 - Sıradaki adım: telefonu yeniden başlatıp tekrar denemek.
+
+## 2026-12-30
+
+### Kurulum
+- Mustafa 0.1.0'ı telefonuna kurduğunu ve çok eksik bulduğunu söyledi. Hangi yolla kurduğu ve %90'da takılmanın nedeni kaydedilmedi.
+
+### Sürüm 0.2.0 (02:46'de derlendi)
+- **Sayılar:** tetikleyici 8'den 29'a, eylem 20'den 56'ya, kısıt 5'ten 22'ye çıktı.
+- **Tetikleyiciler:** Wi-Fi, internet, Bluetooth cihazı, uçak modu, konum, pil tasarrufu, telefon açılışı, koyu tema, ekran yönü, zil modu, Rahatsız Etmeyin, müzik, sallama, çevirme, yakınlık, uygulamadan çıkış, uygulama kurma/silme, arama, elle/kısayol, hızlı ayar kutucuğu, değişken.
+- **Eylemler:** pencere (mesaj, evet/hayır, metin, liste), müzik denetimi, ses çalma, Rahatsız Etmeyin, ekran ayarları, Bluetooth, arama, e-posta, paylaşma, alarm, geri sayım, bildirime yanıt, hesaplama, metin işleme, JSON, rastgele sayı, "değilse eğer", şartlı tekrar, tekrardan çıkma, başka makroyu çalıştırma.
+- **Kısıtlar:** 17 yeni kısıt; "hepsi" veya "biri yeter" seçimi.
+- **Ekranlar:** gruplu ve aranabilir parça listesi, Değişkenler sekmesi, 9 hazır makro, yedekleme ve geri yükleme, ana anahtar, eksik izin uyarısı, araya ekleme, tek eylemi deneme, ana ekran kısayolu.
+- **Düzeltilen hata:** "0 kez tekrarla" içeriği bir kez çalıştırıyordu.
+
+### Kontroller
+- 30/30 test geçti, lint hatası yok (8 sürüm uyarısı, bilerek sabit). Kataloğun her tetikleyici ve kısıtı testle, her eylemi kod taramasıyla karşılıklı bulundu.
+- İmza 0.1.0 ile aynı; üstüne kurulabilir. SHA-256 `7ab8b4c7ddde94d8fa9761cef5b2427a4f8acdf73d6b963e7cbbe917dfea6821`
+- **Yapılmadı:** 0.2.0 hiçbir cihazda çalıştırılmadı. Yeni ekranlar, algılayıcılar, pencereler ve bildirim yanıtı telefonda denenmeli.
+- APK Drive'daki `mustafadroid` klasörüne kopyalandı (K-009).

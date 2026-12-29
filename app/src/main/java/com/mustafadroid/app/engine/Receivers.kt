@@ -1,13 +1,19 @@
 package com.mustafadroid.app.engine
 
 import android.app.Notification
+import android.app.RemoteInput
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.Bundle
+import android.os.SystemClock
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import android.service.quicksettings.Tile
+import android.service.quicksettings.TileService
 import com.mustafadroid.app.core.Event
 import java.time.LocalDateTime
+import java.util.concurrent.ConcurrentHashMap
 
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -20,20 +26,70 @@ class AlarmReceiver : BroadcastReceiver() {
 class BootReceiver : BroadcastReceiver() {
     private val expected = setOf(Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED)
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action in expected) Engine.refresh()
+        if (intent.action !in expected) return
+        Engine.refresh()
+        if (intent.action == Intent.ACTION_BOOT_COMPLETED) Engine.fire(Event("boot"))
+    }
+}
+
+class MacroTile : TileService() {
+    override fun onStartListening() {
+        qsTile?.apply { state = Tile.STATE_INACTIVE; updateTile() }
+    }
+
+    override fun onClick() {
+        // Kilitli telefonda başkası makro çalıştıramasın.
+        if (isLocked) unlockAndRun { Engine.fire(Event("tile")) } else Engine.fire(Event("tile"))
     }
 }
 
 class NotificationWatcher : NotificationListenerService() {
+    private val seen = ConcurrentHashMap<String, Pair<String, Long>>()
+    private val replied = ConcurrentHashMap<String, Long>()
+
+    override fun onListenerConnected() { live = this }
+    override fun onListenerDisconnected() { if (live === this) live = null }
+    override fun onDestroy() { if (live === this) live = null; super.onDestroy() }
+
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         // Kendi bildirimimiz sonsuz döngü kurmasın; sürekli ve grup özeti bildirimleri de olay sayılmaz.
         if (sbn.packageName == packageName || sbn.isOngoing) return
         val n = sbn.notification
         if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
+        val title = n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+        val text = n.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
+        val now = SystemClock.elapsedRealtime()
+        // Mesajlaşma uygulamaları aynı bildirimi art arda, yanıtımızdan sonra da yeniden yayımlıyor.
+        val previous = seen.put(sbn.key, "$title\n$text" to now)
+        if (previous != null && previous.first == "$title\n$text" && now - previous.second < 1500) return
+        if (replied[sbn.key]?.let { now - it < 5000 } == true) return
         Engine.fire(Event("notification", mapOf(
-            "app_package" to sbn.packageName,
-            "not_title" to n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty(),
-            "not_text" to n.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty(),
-        )))
+            "app_package" to sbn.packageName, "app_name" to Engine.appName(sbn.packageName),
+            "not_title" to title, "not_text" to text, "not_key" to sbn.key)))
+    }
+
+    override fun onNotificationRemoved(sbn: StatusBarNotification) {
+        seen.remove(sbn.key)
+        replied.entries.removeIf { SystemClock.elapsedRealtime() - it.value > 60_000 }
+    }
+
+    fun reply(key: String, text: String) {
+        val sbn = activeNotifications.orEmpty().firstOrNull { it.key == key } ?: error("bildirim artık yok")
+        val action = sbn.notification.actions.orEmpty().firstOrNull { a -> a.remoteInputs.orEmpty().any { it.allowFreeFormInput } }
+            ?: error("bu bildirimde yanıt kutusu yok")
+        val inputs = action.remoteInputs
+        val intent = Intent()
+        RemoteInput.addResultsToIntent(inputs, intent, Bundle().apply { inputs.filter { it.allowFreeFormInput }.forEach { putCharSequence(it.resultKey, text) } })
+        replied[key] = SystemClock.elapsedRealtime()
+        action.actionIntent.send(this, 0, intent)
+    }
+
+    fun dismiss(key: String) = cancelNotification(key)
+
+    fun clear(pkg: String) = activeNotifications.orEmpty().filter { it.isClearable && (pkg.isBlank() || it.packageName == pkg) }.forEach { cancelNotification(it.key) }
+
+    companion object {
+        @Volatile var live: NotificationWatcher? = null
+            private set
     }
 }

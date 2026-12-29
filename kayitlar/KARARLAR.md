@@ -30,3 +30,13 @@ Her karar: ne seçildi, neden, kim karar verdi. Değişen karar silinmez; yeni k
 
 ## K-007 · En düşük Android 8 (API 26), hedef API 36 (2026-12-22)
 - **Karar veren:** Claude. Bildirim kanalları ve ön plan servisi tek yoldan yazılabiliyor.
+
+## K-008 · 0.2.0 kapsamı (2026-12-30)
+- **Mustafa:** 0.1.0'ı kurdu, çok eksik buldu, devam edilmesini istedi.
+- **Kapsam (Claude):** Öncelik, ek tehlikeli izin istemeden MacroDroid'e en çok yaklaştıran parçalar: cihaz durumları, pencereler, değişken ve akış eylemleri, hazır makrolar, yedekleme.
+- **Bilerek dışarıda:** SMS okuma/gönderme ve erişilebilirlik (ekrana dokunma, ekran okuma). Bu izinler G-009'daki kurulum engelini büyütebilir; ayrı karar ister.
+- **Sonraya kalan:** konum ve belirli Wi-Fi adı, gün doğumu/batımı, dosya yazma, yüzen düğme, ana ekran aracı, takvim.
+
+## K-009 · APK'lar Drive üzerinden iletilir (2026-12-30)
+- **Karar veren:** Mustafa.
+- **Uygulama biçimi (Claude):** Her sürüm aynı adla `Drive / mustafadroid / mustafadroid.apk` dosyasının üzerine yazılır; sürümlü kopya `cikti/` içinde kalır. Hep aynı anahtarla imzalanır ki üstüne kurulabilsin.

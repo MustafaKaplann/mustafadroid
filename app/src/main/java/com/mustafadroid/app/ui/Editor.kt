@@ -1,13 +1,11 @@
 package com.mustafadroid.app.ui
 
-import android.content.Context
-import android.content.Intent
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -21,26 +19,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mustafadroid.app.core.*
 import com.mustafadroid.app.engine.Accesses
 import com.mustafadroid.app.engine.Engine
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
-
-@Composable
-fun Kind.color(): Color {
-    val dark = isSystemInDarkTheme()
-    return when (this) {
-        Kind.TRIGGER -> if (dark) Color(0xFFFF9C91) else Color(0xFFB3261E)
-        Kind.ACTION -> if (dark) Color(0xFF9CC5FF) else Color(0xFF1B5FAE)
-        Kind.CONSTRAINT -> if (dark) Color(0xFF8FDBAE) else Color(0xFF1E6B3C)
-    }
-}
-
-fun Context.open(i: Intent) {
-    runCatching { startActivity(i) }.onFailure { Engine.store.addLog("Ayar ekranı açılamadı: ${it.message}") }
-}
+import java.util.UUID
 
 private val macroSaver = Saver<MutableState<Macro>, String>({ Json.encodeToString(it.value) }, { mutableStateOf(Json.decodeFromString<Macro>(it)) })
 
@@ -49,121 +33,165 @@ private fun Macro.with(k: Kind, l: List<Item>) = when (k) {
     Kind.TRIGGER -> copy(triggers = l); Kind.ACTION -> copy(actions = l); Kind.CONSTRAINT -> copy(constraints = l)
 }
 
+/** Blok açan eylem eklenince sonu da birlikte gelir. */
+private val closers = mapOf("if" to "endif", "loop" to "endloop", "while" to "endloop")
+
+/** Yeni parçanın yeri: [after] boşsa listenin sonu. */
+private data class Target(val kind: Kind, val after: String? = null)
+private data class Editing(val target: Target, val item: Item)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EditorScreen(initial: Macro, onClose: () -> Unit) {
+    val c = LocalContext.current
+    val apps = rememberApps()
+    val macros by Engine.store.macros.collectAsStateWithLifecycle()
     var draft by rememberSaveable(saver = macroSaver) { mutableStateOf(initial) }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
-    var picking by remember { mutableStateOf<Kind?>(null) }
-    var editing by remember { mutableStateOf<Pair<Kind, Item>?>(null) }
+    var picking by remember { mutableStateOf<Target?>(null) }
+    var editing by remember { mutableStateOf<Editing?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
     var confirmLeave by remember { mutableStateOf(false) }
     val exists = remember { Engine.store.macros.value.any { it.id == initial.id } }
     val leave = { if (draft != initial) confirmLeave = true else onClose() }
     BackHandler { leave() }
 
-    fun put(kind: Kind, item: Item) {
-        val l = draft.list(kind)
-        draft = draft.with(kind, if (l.any { it.id == item.id }) l.map { if (it.id == item.id) item else it } else l + item)
+    fun put(target: Target, item: Item) {
+        val l = draft.list(target.kind)
+        draft = draft.with(target.kind, if (l.any { it.id == item.id }) l.map { if (it.id == item.id) item else it } else {
+            val new = listOfNotNull(item, if (target.kind == Kind.ACTION) closers[item.type]?.let { Item(it) } else null)
+            val at = l.indexOfFirst { it.id == target.after }.let { if (it < 0) l.size else it + 1 }
+            l.take(at) + new + l.drop(at)
+        })
         error = null
     }
-    fun valid(): Boolean { error = Catalog.validate(draft); return error == null }
+    fun valid(m: Macro): Boolean { error = Catalog.validate(m); return error == null }
+    fun run(m: Macro) {
+        if (!valid(m)) return
+        Engine.test(m)
+        Toast.makeText(c, "Başlatıldı. Sonuç Günlük sekmesinde.", Toast.LENGTH_SHORT).show()
+    }
+    val names: (FieldKind, String) -> String = { kind, v -> if (kind == FieldKind.APP) apps[v] ?: v else macros.firstOrNull { it.id == v }?.name ?: "silinmiş makro" }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(if (exists) "Makroyu düzenle" else "Yeni makro") },
+                title = { Text(if (exists) "Düzenle" else "Yeni makro") },
                 navigationIcon = { TextButton(onClick = { leave() }) { Text("Geri") } },
                 actions = {
-                    TextButton(onClick = { if (valid()) Engine.test(draft) }) { Text("Dene") }
-                    TextButton(onClick = { if (valid()) { Engine.store.save(draft); onClose() } }) { Text("Kaydet") }
+                    TextButton(onClick = { run(draft) }) { Text("Dene") }
+                    Button(onClick = { if (valid(draft)) { Engine.store.save(draft); onClose() } }, Modifier.padding(end = 8.dp)) { Text("Kaydet") }
                 },
             )
         },
     ) { pad ->
         Column(Modifier.padding(pad).imePadding().verticalScroll(rememberScrollState()).padding(16.dp), Arrangement.spacedBy(16.dp)) {
             OutlinedTextField(draft.name, { draft = draft.copy(name = it); error = null }, Modifier.fillMaxWidth(), label = { Text("Makro adı") }, singleLine = true)
+            OutlinedTextField(draft.category, { draft = draft.copy(category = it) }, Modifier.fillMaxWidth(), label = { Text("Grup (isteğe bağlı), ör. Ev") }, singleLine = true)
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Kind.entries.forEach { kind ->
-                Section(kind, draft.list(kind), onAdd = { picking = kind }, onEdit = { editing = kind to it }, onChange = { draft = draft.with(kind, it); error = null })
+                Section(kind, draft, names,
+                    onAdd = { picking = Target(kind, it) }, onEdit = { editing = Editing(Target(kind), it) },
+                    onChange = { draft = draft.with(kind, it); error = null },
+                    onMode = { draft = draft.copy(anyConstraint = it) },
+                    onTry = { item -> run(Macro("${draft.name.ifBlank { "Makro" }} (deneme)", triggers = listOf(Item("manual")), actions = listOf(item))) })
             }
             if (exists) OutlinedButton(onClick = { confirmDelete = true }, Modifier.fillMaxWidth()) { Text("Makroyu sil", color = MaterialTheme.colorScheme.error) }
         }
     }
 
-    picking?.let { kind ->
-        ListDialog("${kind.title} listesi", Catalog.all.filter { it.kind == kind }, { it.title }, { picking = null }) { def ->
+    picking?.let { target ->
+        ListDialog("${target.kind.title}: seç", Catalog.all.filter { it.kind == target.kind }, { it.title }, { picking = null }, group = { it.group }) { def ->
             picking = null
             val item = Catalog.create(def)
-            if (def.fields.isEmpty()) put(kind, item) else editing = kind to item
+            if (def.fields.isEmpty() && def.accesses.isEmpty() && def.hint.isEmpty()) put(target, item) else editing = Editing(target, item)
         }
     }
-    editing?.let { (kind, item) -> key(item.id) { ItemDialog(kind, item, { editing = null }) { put(kind, it); editing = null } } }
+    editing?.let { e -> key(e.item.id) { ItemDialog(e.target.kind, e.item, apps, macros.filter { it.id != draft.id }, { editing = null }) { put(e.target, it); editing = null } } }
     if (confirmDelete) Confirm("\"${initial.name}\" silinsin mi? Geri alınamaz.", "Sil", { confirmDelete = false }) { Engine.delete(initial.id); onClose() }
     if (confirmLeave) Confirm("Kaydedilmemiş değişiklikler silinsin mi?", "Kaydetmeden çık", { confirmLeave = false }, onClose)
 }
 
 @Composable
-private fun Section(kind: Kind, list: List<Item>, onAdd: () -> Unit, onEdit: (Item) -> Unit, onChange: (List<Item>) -> Unit) {
+private fun Section(
+    kind: Kind, macro: Macro, names: (FieldKind, String) -> String, onAdd: (String?) -> Unit, onEdit: (Item) -> Unit,
+    onChange: (List<Item>) -> Unit, onMode: (Boolean) -> Unit, onTry: (Item) -> Unit,
+) {
+    val list = macro.list(kind)
+    val onHeader = if (isSystemInDarkTheme()) Color(0xFF10141C) else Color.White
     Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp)) {
-            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                Text(kind.title, style = MaterialTheme.typography.titleMedium, color = kind.color())
-                TextButton(onAdd) { Text("+ Ekle") }
+        Row(Modifier.fillMaxWidth().background(kind.color()).padding(start = 16.dp, end = 4.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+            Text(kind.title, style = MaterialTheme.typography.titleMedium, color = onHeader)
+            TextButton({ onAdd(null) }) { Text("+ Ekle", color = onHeader) }
+        }
+        Column(Modifier.padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 8.dp)) {
+            if (list.isEmpty()) Text(when (kind) {
+                Kind.TRIGGER -> "Makroyu ne başlatsın? Birden çok eklersen herhangi biri yeter."
+                Kind.ACTION -> "Ne yapılsın? Sırayla çalışır."
+                Kind.CONSTRAINT -> "İsteğe bağlı: hangi şartla çalışsın?"
+            }, Modifier.padding(vertical = 12.dp), style = MaterialTheme.typography.bodyMedium)
+            if (kind == Kind.CONSTRAINT && list.size > 1) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(!macro.anyConstraint, { onMode(false) }, { Text("Hepsi sağlansın") })
+                FilterChip(macro.anyConstraint, { onMode(true) }, { Text("Biri yeter") })
             }
-            if (list.isEmpty()) Text(if (kind == Kind.CONSTRAINT) "İsteğe bağlı. Hepsi sağlanınca makro çalışır." else "Henüz eklenmedi.", style = MaterialTheme.typography.bodyMedium)
             var depth = 0
             list.forEachIndexed { i, item ->
-                if (item.type in setOf("else", "endif", "endloop")) depth = maxOf(0, depth - 1)
-                ItemRow(kind, item, depth, canUp = i > 0, onEdit = { onEdit(item) },
-                    onUp = { onChange(list.toMutableList().apply { add(i - 1, removeAt(i)) }) },
-                    onToggle = { onChange(list.map { if (it.id == item.id) it.copy(enabled = !it.enabled) else it }) },
-                    onDelete = { onChange(list.filterNot { it.id == item.id }) })
-                if (item.type in setOf("if", "else", "loop")) depth++
+                if (item.type in setOf("else", "elseif", "endif", "endloop")) depth = maxOf(0, depth - 1)
+                if (i > 0) HorizontalDivider()
+                fun move(to: Int) = onChange(list.toMutableList().apply { add(to, removeAt(i)) })
+                ItemRow(kind, item, depth, names, { onEdit(item) }, buildList {
+                    if (kind == Kind.ACTION) {
+                        add("Altına ekle" to { onAdd(item.id) })
+                        if (item.type !in Catalog.flow) add("Yalnız bunu dene" to { onTry(item.copy(enabled = true)) })
+                    }
+                    if (i > 0) add("Yukarı taşı" to { move(i - 1) })
+                    if (i < list.lastIndex) add("Aşağı taşı" to { move(i + 1) })
+                    add("Kopyala" to { onChange(list.take(i + 1) + item.copy(id = UUID.randomUUID().toString()) + list.drop(i + 1)) })
+                    add((if (item.enabled) "Devre dışı bırak" else "Etkinleştir") to { onChange(list.map { if (it.id == item.id) it.copy(enabled = !it.enabled) else it }) })
+                    add("Kaldır" to { onChange(list.filterNot { it.id == item.id }) })
+                })
+                if (item.type in setOf("if", "else", "elseif", "loop", "while")) depth++
             }
         }
     }
 }
 
 @Composable
-private fun ItemRow(kind: Kind, item: Item, depth: Int, canUp: Boolean, onEdit: () -> Unit, onUp: () -> Unit, onToggle: () -> Unit, onDelete: () -> Unit) {
-    var menu by remember { mutableStateOf(false) }
+private fun ItemRow(kind: Kind, item: Item, depth: Int, names: (FieldKind, String) -> String, onEdit: () -> Unit, menu: List<Pair<String, () -> Unit>>) {
     val def = Catalog.find(kind, item.type)
-    HorizontalDivider()
     Row(Modifier.fillMaxWidth().padding(start = (depth * 16).dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f).clickable(enabled = def?.fields?.isNotEmpty() == true, onClick = onEdit).padding(vertical = 12.dp)) {
-            Text((def?.title ?: item.type) + if (item.enabled) "" else " (kapalı)")
-            Catalog.summary(kind, item).takeIf { it.isNotEmpty() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 2) }
+        Column(Modifier.weight(1f).clickable(enabled = def != null && (def.fields.isNotEmpty() || def.hint.isNotEmpty()), onClick = onEdit).padding(vertical = 12.dp)) {
+            Text((def?.title ?: "Bilinmeyen parça: ${item.type}") + if (item.enabled) "" else " (devre dışı)",
+                color = if (item.enabled) Color.Unspecified else MaterialTheme.colorScheme.outline)
+            Catalog.summary(kind, item, names).takeIf { it.isNotEmpty() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 3) }
         }
-        Box {
-            TextButton(onClick = { menu = true }) { Text("Seçenek") }
-            DropdownMenu(menu, { menu = false }) {
-                if (canUp) DropdownMenuItem({ Text("Yukarı taşı") }, { menu = false; onUp() })
-                DropdownMenuItem({ Text(if (item.enabled) "Kapat" else "Aç") }, { menu = false; onToggle() })
-                DropdownMenuItem({ Text("Kaldır") }, { menu = false; onDelete() })
-            }
-        }
+        MoreMenu(menu)
     }
 }
 
 @Composable
-private fun ItemDialog(kind: Kind, item: Item, onDismiss: () -> Unit, onSave: (Item) -> Unit) {
+private fun ItemDialog(kind: Kind, item: Item, apps: Map<String, String>, macros: List<Macro>, onDismiss: () -> Unit, onSave: (Item) -> Unit) {
     val def = Catalog.find(kind, item.type) ?: return onDismiss()
     val c = LocalContext.current
     var params by remember { mutableStateOf(item.params) }
     var error by remember { mutableStateOf<String?>(null) }
+    var refresh by remember { mutableIntStateOf(0) }
+    val resumed = resumeCount()
+    val request = rememberAccessRequest { refresh++ }
+    val missing = remember(params, resumed, refresh) { Catalog.accesses(kind, item.copy(params = params)).filterNot { Accesses.granted(c, it) } }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(def.title) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
-                def.access?.takeUnless { Accesses.granted(c, it) }?.let { a ->
-                    Text("Gerekebilecek izin: ${Accesses.title(a)}", color = MaterialTheme.colorScheme.error)
-                    OutlinedButton(onClick = { c.open(Accesses.settings(c, a)) }) { Text("İzin ekranını aç") }
+                if (def.hint.isNotEmpty()) Text(def.hint, style = MaterialTheme.typography.bodyMedium)
+                missing.forEach { a ->
+                    Text("Bu izin eksik: ${Accesses.title(a)}", color = MaterialTheme.colorScheme.error)
+                    OutlinedButton(onClick = { request(a) }) { Text("İzin ver") }
                 }
-                def.fields.forEach { f -> FieldInput(f, params[f.key].orEmpty()) { params = params + (f.key to it); error = null } }
-                if (kind == Kind.ACTION && def.fields.any { it.kind == FieldKind.TEXT })
-                    Text("Kullanabileceklerin: {battery} {time} {date} {not_title} {not_text} {app_package} {v=değişken}", style = MaterialTheme.typography.bodySmall)
+                def.fields.forEach { f ->
+                    FieldInput(f, params[f.key].orEmpty(), apps, macros, magic = kind == Kind.ACTION && !f.isName) { params = params + (f.key to it); error = null }
+                }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
@@ -174,7 +202,7 @@ private fun ItemDialog(kind: Kind, item: Item, onDismiss: () -> Unit, onSave: (I
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun FieldInput(f: Field, value: String, onChange: (String) -> Unit) {
+private fun FieldInput(f: Field, value: String, apps: Map<String, String>, macros: List<Macro>, magic: Boolean, onChange: (String) -> Unit) {
     when (f.kind) {
         FieldKind.CHOICE -> Column {
             Text(f.label, style = MaterialTheme.typography.labelLarge)
@@ -191,54 +219,45 @@ private fun FieldInput(f: Field, value: String, onChange: (String) -> Unit) {
                 }
             }
         }
-        FieldKind.APP -> AppInput(f, value, onChange)
-        else -> OutlinedTextField(value, onChange, Modifier.fillMaxWidth(), label = { Text(f.label) }, singleLine = f.kind != FieldKind.TEXT,
-            keyboardOptions = if (f.kind == FieldKind.NUMBER) KeyboardOptions(keyboardType = KeyboardType.Number) else KeyboardOptions.Default)
+        FieldKind.APP -> PickInput(f, value, "Uygulama seç", apps.toList().sortedBy { it.second.lowercase() }, onChange)
+        FieldKind.MACRO -> PickInput(f, value, "Makro seç", macros.map { it.id to it.name }, onChange)
+        else -> Column {
+            OutlinedTextField(value, onChange, Modifier.fillMaxWidth(), label = { Text(f.label) }, singleLine = f.kind != FieldKind.TEXT || f.isName,
+                keyboardOptions = if (f.kind == FieldKind.NUMBER) KeyboardOptions(keyboardType = KeyboardType.Number) else KeyboardOptions.Default)
+            if (magic && f.kind != FieldKind.TIME) MagicPicker { onChange(value + it) }
+            if (f.isName) VariablePicker(onChange)
+        }
     }
 }
 
+/** Pil, saat, bildirim metni veya değişken gibi çalışırken dolan değerler. */
 @Composable
-private fun AppInput(f: Field, value: String, onChange: (String) -> Unit) {
-    val pm = LocalContext.current.packageManager
+private fun MagicPicker(onPick: (String) -> Unit) {
+    val vars by Engine.store.vars.collectAsStateWithLifecycle()
     var open by remember { mutableStateOf(false) }
-    val apps by produceState(emptyList<Pair<String, String>>()) {
-        this.value = withContext(Dispatchers.IO) {
-            pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
-                .map { it.activityInfo.packageName to it.loadLabel(pm).toString() }.distinctBy { it.first }.sortedBy { it.second.lowercase() }
-        }
-    }
+    TextButton(onClick = { open = true }) { Text("+ Değer ekle") }
+    if (open) ListDialog("Değer ekle", vars.keys.sorted().map { "v=$it" to it } + MagicText.known, { it.second }, { open = false },
+        group = { if (it.first.startsWith("v=")) "Değişkenlerin" else "Telefondan ve olaydan" }, detail = { "{${it.first}}" }) { open = false; onPick("{${it.first}}") }
+}
+
+@Composable
+private fun VariablePicker(onPick: (String) -> Unit) {
+    val vars by Engine.store.vars.collectAsStateWithLifecycle()
+    var open by remember { mutableStateOf(false) }
+    if (vars.isEmpty()) return
+    TextButton(onClick = { open = true }) { Text("Var olanlardan seç") }
+    if (open) ListDialog("Değişken seç", vars.keys.sorted(), { it }, { open = false }) { open = false; onPick(it) }
+}
+
+@Composable
+private fun PickInput(f: Field, value: String, title: String, options: List<Pair<String, String>>, onChange: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
     Column {
         Text(f.label, style = MaterialTheme.typography.labelLarge)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(onClick = { open = true }) { Text(if (value.isBlank()) "Uygulama seç" else apps.firstOrNull { it.first == value }?.second ?: value) }
+            OutlinedButton(onClick = { open = true }) { Text(if (value.isBlank()) title else options.firstOrNull { it.first == value }?.second ?: value) }
             if (value.isNotBlank() && !f.required) TextButton(onClick = { onChange("") }) { Text("Temizle") }
         }
     }
-    if (open) ListDialog("Uygulama seç", apps, { it.second }, { open = false }) { open = false; onChange(it.first) }
-}
-
-@Composable
-private fun <T> ListDialog(title: String, list: List<T>, label: (T) -> String, onDismiss: () -> Unit, onPick: (T) -> Unit) {
-    var query by remember { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            Column {
-                OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Ara") }, singleLine = true)
-                LazyColumn(Modifier.heightIn(max = 400.dp)) {
-                    items(list.filter { label(it).contains(query, ignoreCase = true) }) {
-                        Text(label(it), Modifier.fillMaxWidth().clickable { onPick(it) }.padding(vertical = 14.dp))
-                    }
-                }
-            }
-        },
-        confirmButton = { TextButton(onDismiss) { Text("Vazgeç") } },
-    )
-}
-
-@Composable
-private fun Confirm(text: String, yes: String, onDismiss: () -> Unit, onYes: () -> Unit) {
-    AlertDialog(onDismissRequest = onDismiss, text = { Text(text) },
-        confirmButton = { TextButton(onYes) { Text(yes) } }, dismissButton = { TextButton(onDismiss) { Text("Vazgeç") } })
+    if (open) ListDialog(title, options, { it.second }, { open = false }) { open = false; onChange(it.first) }
 }

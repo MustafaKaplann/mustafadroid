@@ -6,8 +6,12 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.media.AudioManager
 import android.os.BatteryManager
+import android.os.Build
 import android.os.PowerManager
+import android.os.StatFs
+import android.os.SystemClock
 import com.mustafadroid.app.core.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -15,12 +19,13 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
 @SuppressLint("StaticFieldLeak") // Yalnızca applicationContext tutulur.
@@ -29,6 +34,8 @@ object Engine {
     private lateinit var context: Context
     lateinit var store: Store private set
     private lateinit var actions: DeviceActions
+    lateinit var facts: DeviceFacts private set
+    private val guard = LoopGuard()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val running = ConcurrentHashMap<String, Job>()
 
@@ -36,12 +43,19 @@ object Engine {
         context = app.applicationContext
         store = Store(context)
         actions = DeviceActions(context)
-        scope.launch { store.macros.map { list -> list.filter { it.enabled } }.distinctUntilChanged().collect { refresh() } }
+        facts = DeviceFacts(context)
+        scope.launch { store.macros.combine(store.paused) { _, _ -> active() }.distinctUntilChanged().collect { refresh() } }
     }
+
+    /** Kendiliğinden çalışabilecek makrolar. */
+    fun active(): List<Macro> = if (store.paused.value) emptyList() else store.macros.value.filter { it.enabled }
+
+    /** Etkin makrolarda bu tetikleyicilerden biri var mı? */
+    fun uses(vararg types: String) = active().any { m -> m.triggers.any { it.enabled && it.type in types } }
 
     /** Servisi ve sıradaki alarmı etkin makrolara göre ayarlar. */
     @Synchronized fun refresh() {
-        val active = store.macros.value.filter { it.enabled }
+        val active = active()
         // Etkin makro kalmayınca servis kendini kapatır; buradan durdurmak başlatmayla yarışıp çökmeye yol açabilir.
         if (active.isNotEmpty()) runCatching { context.startForegroundService(Intent(context, EngineService::class.java)) }.onFailure { store.addLog("Servis başlatılamadı: ${it.message}") }
         scheduleNext(active)
@@ -64,10 +78,10 @@ object Engine {
     fun fire(event: Event) = dispatch(event) { Rules.matches(it, event) }
 
     private fun dispatch(event: Event, matches: (Item) -> Boolean) {
-        val candidates = store.macros.value.filter { m -> m.enabled && m.triggers.any { it.enabled && matches(it) } }
+        val candidates = active().filter { m -> m.triggers.any { it.enabled && matches(it) } }
         if (candidates.isEmpty()) return
         val state = deviceState()
-        for (m in candidates) if (m.constraints.all { Rules.allows(it, state) }) start(m, event)
+        for (m in candidates) if (Rules.allows(m, state)) start(m, event)
     }
 
     fun setEnabled(id: String, enabled: Boolean) {
@@ -80,16 +94,42 @@ object Engine {
         running[id]?.cancel()
     }
 
+    fun setPaused(paused: Boolean) {
+        store.setPaused(paused)
+        if (paused) running.values.forEach { it.cancel() }
+        store.addLog(if (paused) "Bütün makrolar durduruldu" else "Makrolar yeniden açıldı")
+    }
+
+    /** Kullanıcının veya başka makronun açık isteği: tetikleyici, kısıt ve açık/kapalı durumuna bakılmaz. */
+    fun runNow(id: String, event: Event) {
+        start(store.macros.value.firstOrNull { it.id == id } ?: run { store.addLog("Çalıştırılacak makro bulunamadı"); return }, event)
+    }
+
+    /** Bir makro kendini kapatırsa kalan eylemleri yine de tamamlanır. */
+    fun changeState(id: String, state: String) {
+        val m = store.macros.value.firstOrNull { it.id == id } ?: error("makro bulunamadı")
+        store.setEnabled(id, when (state) { "on" -> true; "off" -> false; else -> !m.enabled })
+    }
+
+    fun appName(pkg: String): String = runCatching {
+        context.packageManager.let { it.getApplicationLabel(it.getApplicationInfo(pkg, 0)).toString() }
+    }.getOrDefault(pkg)
+
     /** Tetikleyici ve kısıtlara bakmadan dener. */
     fun test(macro: Macro) = start(macro, Event("test"))
 
     private fun start(macro: Macro, event: Event) {
+        if (!guard.allow(macro.id, SystemClock.elapsedRealtime())) {
+            setEnabled(macro.id, false)
+            store.addLog("${macro.name}: çok sık çalıştığı için kapatıldı. Birbirini tetikleyen makrolar olabilir")
+            return
+        }
         val job = scope.launch(start = CoroutineStart.LAZY) {
             val lock = context.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "mustafadroid:macro")
             try {
                 lock.acquire(10 * 60_000L)
                 store.addLog("${macro.name}: başladı")
-                Runner.run(macro.actions, event, MacroHost(macro.name))
+                Runner.run(macro.actions, event, MacroHost(macro.name, event))
                 store.addLog("${macro.name}: bitti")
             } catch (e: CancellationException) {
                 store.addLog("${macro.name}: durduruldu")
@@ -109,19 +149,32 @@ object Engine {
         job.start()
     }
 
-    private class MacroHost(val name: String) : Host {
-        override suspend fun perform(action: Item) = actions.perform(action, ::setVar)
+    private class MacroHost(val name: String, val event: Event) : Host {
+        override suspend fun perform(action: Item) = actions.perform(action, event, ::setVar)
         override fun values(): Map<String, String> {
-            val now = LocalDateTime.now()
+            val s = deviceState()
+            fun time(pattern: String) = s.now.format(DateTimeFormatter.ofPattern(pattern, Locale.forLanguageTag("tr")))
+            fun yesNo(b: Boolean) = if (b) "evet" else "hayır"
+            val audio = context.getSystemService(AudioManager::class.java)
             return mapOf(
-                "battery" to deviceState().battery.toString(),
-                "time" to now.format(DateTimeFormatter.ofPattern("HH:mm")),
-                "date" to now.format(DateTimeFormatter.ofPattern("dd.MM.yyyy")),
-                "macro_name" to name,
+                "battery" to s.battery.toString(), "charging" to yesNo(s.charging),
+                "time" to time("HH:mm"), "date" to time("dd.MM.yyyy"), "weekday" to time("EEEE"),
+                "hour" to s.now.hour.toString(), "minute" to s.now.minute.toString(), "day" to s.now.dayOfMonth.toString(),
+                "month" to s.now.monthValue.toString(), "year" to s.now.year.toString(),
+                "macro_name" to name, "device" to Build.MODEL,
+                "storage_free" to "%.1f".format(Locale.ROOT, StatFs(context.filesDir.path).availableBytes / 1e9),
+                "ringer" to when (facts.read("ringer")) { "silent" -> "sessiz"; "vibrate" -> "titreşim"; else -> "sesli" },
+                "volume" to (audio.getStreamVolume(AudioManager.STREAM_MUSIC) * 100 / audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)).toString(),
+                "wifi" to yesNo(facts.read("wifi") == "on"),
             )
         }
         override fun getVars() = store.vars.value
-        override fun setVar(name: String, value: String) = store.setVar(name, value)
+        override fun setVar(name: String, value: String) {
+            val old = store.vars.value[name]
+            store.setVar(name, value)
+            if (old != value) fire(Event("variable", mapOf("var_name" to name, "var_value" to value)))
+        }
+        override fun removeVar(name: String) = store.removeVar(name)
         override fun log(message: String) = store.addLog("$name: $message")
     }
 
@@ -132,6 +185,8 @@ object Engine {
             battery = b?.let(::batteryPercent) ?: 0,
             charging = (b?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0,
             screenOn = context.getSystemService(PowerManager::class.java).isInteractive,
+            vars = store.vars.value,
+            fact = facts::read,
         )
     }
 

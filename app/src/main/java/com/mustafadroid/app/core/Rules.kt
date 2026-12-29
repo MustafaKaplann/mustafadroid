@@ -11,7 +11,15 @@ fun parseTime(s: String): LocalTime? {
     return if (h.toInt() < 24 && m.toInt() < 60) LocalTime.of(h.toInt(), m.toInt()) else null
 }
 
-data class DeviceState(val now: LocalDateTime, val battery: Int, val charging: Boolean, val screenOn: Boolean)
+/** [fact], cihazın o anki durumunu ada göre verir (ör. "wifi" → "on"); bilinmiyorsa null. Yalnız gerekince sorulur. */
+class DeviceState(
+    val now: LocalDateTime,
+    val battery: Int,
+    val charging: Boolean,
+    val screenOn: Boolean,
+    val vars: Map<String, String> = emptyMap(),
+    val fact: (String) -> String? = { null },
+)
 
 object Rules {
     /** Zaman tetikleyicisi bu dakikada çalışmalı mı? */
@@ -46,12 +54,21 @@ object Rules {
                 val level = d("level").toIntOrNull() ?: return false
                 if (t["op"] == "below") prev >= limit && level < limit else prev <= limit && level > limit
             }
-            "power", "screen", "headset" -> t["state"] == d("state")
-            "app_opened" -> t["package"] == d("app_package")
+            "boot", "shake", "tile" -> true
+            "power", "screen", "headset", "wifi", "internet", "airplane", "battery_saver", "gps", "dark", "orientation",
+            "ringer", "dnd", "music", "flip", "proximity", "package", "call" -> t["state"] == d("state")
+            "bluetooth" -> t["state"] == d("state") && d("bt_name").contains(t["name"].trim(), ignoreCase = true)
+            "variable" -> t["name"].trim() == d("var_name")
+            "app_opened", "app_closed" -> t["package"] == d("app_package")
             "notification" -> (t["package"].isBlank() || t["package"] == d("app_package")) &&
                 (t["contains"].isBlank() || "${d("not_title")}\n${d("not_text")}".contains(t["contains"], ignoreCase = true))
             else -> false
         }
+    }
+
+    fun allows(m: Macro, s: DeviceState): Boolean {
+        val active = m.constraints.filter { it.enabled }
+        return if (m.anyConstraint && active.isNotEmpty()) active.any { allows(it, s) } else active.all { allows(it, s) }
     }
 
     fun allows(c: Item, s: DeviceState): Boolean {
@@ -67,11 +84,40 @@ object Rules {
             "charging" -> (c["state"] == "on") == s.charging
             "screen_state" -> (c["state"] == "on") == s.screenOn
             "battery_level" -> c["level"].toIntOrNull()?.let { if (c["op"] == "above") s.battery > it else s.battery < it } ?: false
+            "day_of_month" -> {
+                val from = c["from"].toIntOrNull() ?: return false
+                val to = c["to"].toIntOrNull() ?: return false
+                val d = s.now.dayOfMonth
+                if (from <= to) d in from..to else d >= from || d <= to
+            }
+            "month" -> c["month"].toIntOrNull() == s.now.monthValue
+            "variable" -> Runner.compare(s.vars[c["name"].trim()].orEmpty(), c["op"], c["value"])
+            "foreground_app" -> s.fact("foreground_app")?.let { (it == c["package"]) == (c["state"] != "off") } ?: false
+            "wifi", "internet", "airplane", "gps", "headphones", "battery_saver", "locked", "dark", "orientation", "ringer", "dnd", "music", "in_call" ->
+                s.fact(c.type) == c["state"]
             else -> false // Bilinmeyen kısıt makroyu serbest bırakmamalı
         }
     }
 
     private fun dayMatches(days: String, at: LocalDateTime) = ('0' + at.dayOfWeek.value) in days
+}
+
+/** Numarada yalnız rakam ve ayraç olabilir; * ve # içeren operatör kodları arka planda çalıştırılamaz. */
+object PhoneNumber {
+    private val allowed = Regex("""\+?[0-9 ()\-]{3,24}""")
+    fun clean(number: String): String? = number.trim().takeIf { allowed.matches(it) }?.filter { it.isDigit() || it == '+' }
+}
+
+/** Kısa sürede çok kez başlayan makroyu yakalar; birbirini tetikleyen makrolar telefonu kilitlemesin. */
+class LoopGuard(private val limit: Int = 20, private val windowMs: Long = 10_000) {
+    private val starts = HashMap<String, ArrayDeque<Long>>()
+    @Synchronized fun allow(id: String, now: Long): Boolean {
+        val q = starts.getOrPut(id) { ArrayDeque() }
+        while (q.isNotEmpty() && now - q.first() > windowMs) q.removeFirst()
+        if (q.size >= limit) { q.clear(); return false }
+        q.addLast(now)
+        return true
+    }
 }
 
 object UrlPolicy {

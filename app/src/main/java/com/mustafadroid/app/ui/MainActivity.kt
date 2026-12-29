@@ -2,11 +2,13 @@ package com.mustafadroid.app.ui
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -14,7 +16,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -26,20 +27,26 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.pm.ShortcutInfoCompat
+import androidx.core.content.pm.ShortcutManagerCompat
+import androidx.core.graphics.drawable.IconCompat
 import androidx.core.net.toUri
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mustafadroid.app.R
 import com.mustafadroid.app.core.*
 import com.mustafadroid.app.engine.Accesses
 import com.mustafadroid.app.engine.Engine
+import com.mustafadroid.app.engine.RunActivity
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent {
-            MaterialTheme(if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) { Root() }
-        }
+        setContent { AppTheme { Root() } }
     }
 
     override fun onStart() {
@@ -48,67 +55,206 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private fun Context.say(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
+
 @Composable
 private fun Root() {
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    // Düzenlenen makronun açılış hâli; kaydedilmemiş taslaklar da buradan açılır.
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
-    editing?.let { id ->
-        EditorScreen(initial = remember(id) { Engine.store.macros.value.firstOrNull { it.id == id } ?: Macro(id = id) }, onClose = { editing = null })
+    var templates by rememberSaveable { mutableStateOf(false) }
+    fun edit(m: Macro) { editing = Json.encodeToString(m) }
+    editing?.let { json ->
+        EditorScreen(initial = remember(json) { Json.decodeFromString<Macro>(json) }, onClose = { editing = null })
         return
     }
     BackHandler(tab != 0) { tab = 0 }
     Scaffold(
         bottomBar = {
             PrimaryTabRow(tab, Modifier.navigationBarsPadding()) {
-                listOf("Makrolar", "Günlük", "İzinler").forEachIndexed { i, t -> Tab(tab == i, { tab = i }, text = { Text(t) }) }
+                listOf("Makrolar", "Değişkenler", "Günlük", "İzinler").forEachIndexed { i, t ->
+                    Tab(tab == i, { tab = i }, text = { Text(t, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium) })
+                }
             }
         },
-        floatingActionButton = {
-            if (tab == 0) ExtendedFloatingActionButton(onClick = { editing = java.util.UUID.randomUUID().toString() }) { Text("+ Makro ekle") }
-        },
+        floatingActionButton = { if (tab == 0) ExtendedFloatingActionButton(onClick = { edit(Macro()) }) { Text("+ Makro ekle") } },
     ) { pad ->
         Box(Modifier.padding(pad).fillMaxSize()) {
-            when (tab) { 0 -> MacroList { editing = it }; 1 -> LogScreen(); else -> AccessScreen() }
+            when (tab) {
+                0 -> MacroList(onEdit = ::edit, onTemplates = { templates = true }, onAccess = { tab = 3 })
+                1 -> VariableScreen()
+                2 -> LogScreen()
+                else -> AccessScreen()
+            }
+        }
+    }
+    if (templates) ListDialog("Hazır makrolar", Templates.all, { it.macro.name }, { templates = false }, detail = { it.description }) { templates = false; edit(it.macro) }
+}
+
+@Composable
+private fun MacroList(onEdit: (Macro) -> Unit, onTemplates: () -> Unit, onAccess: () -> Unit) {
+    val c = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val macros by Engine.store.macros.collectAsStateWithLifecycle()
+    val paused by Engine.store.paused.collectAsStateWithLifecycle()
+    var query by rememberSaveable { mutableStateOf("") }
+    var deleting by remember { mutableStateOf<Macro?>(null) }
+    var exporting by rememberSaveable { mutableStateOf<String?>(null) }
+    val resumed = resumeCount()
+    val missing = remember(macros, resumed) { macros.filter { it.enabled }.flatMap { Catalog.accesses(it) }.toSet().count { !Accesses.granted(c, it) } }
+
+    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        val text = exporting
+        exporting = null
+        if (uri != null && text != null) scope.launch {
+            val ok = withContext(Dispatchers.IO) { runCatching { c.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(text.encodeToByteArray()) } }.isSuccess }
+            c.say(if (ok) "Yedek kaydedildi" else "Yedek yazılamadı")
+        }
+    }
+    val load = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val bytes = c.contentResolver.openInputStream(uri)!!.use { input ->
+                        val out = java.io.ByteArrayOutputStream()
+                        val buf = ByteArray(8192)
+                        while (true) { val n = input.read(buf); if (n < 0) break; out.write(buf, 0, n); if (out.size() > 4_000_000) error("Dosya çok büyük") }
+                        out.toByteArray()
+                    }
+                    Backup.decode(bytes.decodeToString()).also { Engine.store.saveAll(it) }.size
+                }
+            }
+            c.say(result.fold({ "$it makro eklendi. Hepsi kapalı; kontrol edip aç." }, { it.message ?: "Dosya okunamadı" }))
+        }
+    }
+    fun export(list: List<Macro>, name: String) { exporting = Backup.encode(list); save.launch(name) }
+
+    LazyColumn(contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 96.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item {
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("mustafadroid", style = MaterialTheme.typography.headlineSmall)
+                    Text(if (paused) "Durduruldu" else "${macros.count { it.enabled }} makro açık", style = MaterialTheme.typography.bodyMedium)
+                }
+                Switch(!paused, { Engine.setPaused(!it) })
+                MoreMenu(listOf(
+                    "Hazır makrolar" to onTemplates,
+                    "Yedekle" to { if (macros.isEmpty()) c.say("Yedeklenecek makro yok") else export(macros, "mustafadroid-yedek.json") },
+                    "Yedekten yükle" to { load.launch(arrayOf("*/*")) }))
+            }
+        }
+        if (missing > 0) item {
+            Card(Modifier.fillMaxWidth().clickable(onClick = onAccess), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.errorContainer)) {
+                Text("Açık makroların için $missing izin eksik. Vermek için dokun.", Modifier.padding(16.dp))
+            }
+        }
+        if (macros.isEmpty()) item {
+            Column(Modifier.fillMaxWidth().padding(vertical = 48.dp), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
+                Text("Henüz makro yok", style = MaterialTheme.typography.titleLarge)
+                Text("Bir makro üç parçadan oluşur: ne zaman çalışacağı, ne yapacağı ve hangi şartla çalışacağı.")
+                Button(onTemplates) { Text("Hazır makrolara bak") }
+            }
+        }
+        if (macros.size > 5) item { OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Makro ara") }, singleLine = true) }
+        val shown = macros.filter { macros.size <= 5 || it.name.contains(query.trim(), ignoreCase = true) }
+        shown.groupBy { it.category.trim() }.toSortedMap().forEach { (group, members) ->
+            if (group.isNotEmpty()) item(key = "g:$group") { Text(group, Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall) }
+            items(members, key = { it.id }) { m ->
+                MacroCard(m, onEdit = { onEdit(m) }, menu = listOf(
+                    "Şimdi çalıştır" to { Engine.runNow(m.id, Event("manual")) },
+                    "Ana ekrana kısayol koy" to { c.pinShortcut(m) },
+                    "Kopyasını oluştur" to { Engine.store.save(m.duplicate("${m.name} (kopya)", enabled = false)) },
+                    "Dosyaya aktar" to { export(listOf(m), "${m.name.replace(Regex("[^\\p{L}\\p{N} _-]"), "").ifBlank { "makro" }}.json") },
+                    "Sil" to { deleting = m }))
+            }
+        }
+    }
+    deleting?.let { m -> Confirm("\"${m.name}\" silinsin mi? Geri alınamaz.", "Sil", { deleting = null }) { Engine.delete(m.id); deleting = null } }
+}
+
+private fun Context.pinShortcut(m: Macro) {
+    val info = ShortcutInfoCompat.Builder(this, m.id).setShortLabel(m.name).setIcon(IconCompat.createWithResource(this, R.mipmap.ic_launcher))
+        .setIntent(Intent(this, RunActivity::class.java).setAction(Intent.ACTION_RUN).putExtra(RunActivity.EXTRA_MACRO, m.id)).build()
+    if (!runCatching { ShortcutManagerCompat.requestPinShortcut(this, info, null) }.getOrDefault(false)) say("Ana ekran uygulaman kısayol eklemeyi desteklemiyor")
+}
+
+@Composable
+private fun MacroCard(m: Macro, onEdit: () -> Unit, menu: List<Pair<String, () -> Unit>>) {
+    fun titles(kind: Kind, list: List<Item>) = list.mapNotNull { Catalog.find(kind, it.type)?.title }.joinToString(", ")
+    Card(Modifier.fillMaxWidth().clickable(onClick = onEdit)) {
+        Row(Modifier.padding(start = 16.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(m.name, style = MaterialTheme.typography.titleMedium)
+                Text(titles(Kind.TRIGGER, m.triggers), color = Kind.TRIGGER.color(), style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                Text(titles(Kind.ACTION, m.actions), color = Kind.ACTION.color(), style = MaterialTheme.typography.bodySmall, maxLines = 2)
+                if (m.constraints.isNotEmpty()) Text(titles(Kind.CONSTRAINT, m.constraints), color = Kind.CONSTRAINT.color(), style = MaterialTheme.typography.bodySmall, maxLines = 1)
+            }
+            Switch(m.enabled, { Engine.setEnabled(m.id, it) })
+            MoreMenu(menu)
         }
     }
 }
 
 @Composable
-private fun MacroList(onEdit: (String) -> Unit) {
-    val macros by Engine.store.macros.collectAsStateWithLifecycle()
-    if (macros.isEmpty()) {
-        Column(Modifier.fillMaxSize().padding(32.dp), Arrangement.Center, Alignment.CenterHorizontally) {
-            Text("Henüz makro yok", style = MaterialTheme.typography.titleLarge)
-            Text("Bir makro üç parçadan oluşur: ne zaman çalışacağı, ne yapacağı ve hangi şartla çalışacağı.")
+private fun VariableScreen() {
+    val vars by Engine.store.vars.collectAsStateWithLifecycle()
+    var editing by remember { mutableStateOf<Pair<String, String>?>(null) }
+    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item {
+            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                Text("Değişkenler", style = MaterialTheme.typography.headlineSmall)
+                TextButton(onClick = { editing = "" to "" }) { Text("+ Ekle") }
+            }
+            Text("Makroların not tuttuğu yer. Bir metinde {v=ad} yazarak kullanırsın. Şifre yazma, burada açık durur.", style = MaterialTheme.typography.bodyMedium)
         }
-        return
-    }
-    LazyColumn(contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, 96.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        items(macros, key = { it.id }) { m ->
-            Card(Modifier.fillMaxWidth().clickable { onEdit(m.id) }) {
-                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(m.name, style = MaterialTheme.typography.titleMedium)
-                        Text(m.triggers.mapNotNull { Catalog.find(Kind.TRIGGER, it.type)?.title }.joinToString(", "), color = Kind.TRIGGER.color())
-                        Text(m.actions.mapNotNull { Catalog.find(Kind.ACTION, it.type)?.title }.joinToString(", "), color = Kind.ACTION.color(), maxLines = 2)
+        items(vars.toSortedMap().toList(), key = { it.first }) { (name, value) ->
+            Card(Modifier.fillMaxWidth().clickable { editing = name to value }) {
+                Row(Modifier.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f).padding(vertical = 12.dp)) {
+                        Text(name, style = MaterialTheme.typography.titleMedium)
+                        Text(value.ifEmpty { "(boş)" }, maxLines = 4, style = MaterialTheme.typography.bodyMedium)
                     }
-                    Switch(m.enabled, { Engine.setEnabled(m.id, it) })
+                    TextButton(onClick = { Engine.store.removeVar(name) }) { Text("Sil") }
                 }
             }
         }
+    }
+    editing?.let { (oldName, oldValue) ->
+        var name by remember { mutableStateOf(oldName) }
+        var value by remember { mutableStateOf(oldValue) }
+        AlertDialog(
+            onDismissRequest = { editing = null },
+            title = { Text(if (oldName.isEmpty()) "Yeni değişken" else "Değişkeni düzenle") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedTextField(name, { name = it }, label = { Text("Ad") }, singleLine = true, enabled = oldName.isEmpty())
+                    OutlinedTextField(value, { value = it }, label = { Text("Değer") }, maxLines = 8)
+                }
+            },
+            confirmButton = { TextButton(onClick = { Engine.store.setVar(name.trim(), value); editing = null }, enabled = name.isNotBlank() && name.none { it in "{}" }) { Text("Kaydet") } },
+            dismissButton = { TextButton(onClick = { editing = null }) { Text("Vazgeç") } },
+        )
     }
 }
 
 @Composable
 private fun LogScreen() {
     val log by Engine.store.log.collectAsStateWithLifecycle()
+    var query by rememberSaveable { mutableStateOf("") }
     Column(Modifier.padding(horizontal = 16.dp)) {
-        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            Text("Çalışma günlüğü", style = MaterialTheme.typography.titleLarge)
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+            Text("Çalışma günlüğü", style = MaterialTheme.typography.headlineSmall)
             TextButton(onClick = { Engine.store.clearLog() }, enabled = log.isNotEmpty()) { Text("Temizle") }
         }
-        if (log.isEmpty()) Text("Henüz kayıt yok.")
-        LazyColumn { items(log) { Text(it, Modifier.padding(vertical = 6.dp), style = MaterialTheme.typography.bodyMedium); HorizontalDivider() } }
+        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Günlükte ara, ör. hata") }, singleLine = true)
+        if (log.isEmpty()) Text("Henüz kayıt yok.", Modifier.padding(vertical = 16.dp))
+        LazyColumn {
+            items(log.filter { it.contains(query.trim(), ignoreCase = true) }) {
+                Text(it, Modifier.padding(vertical = 6.dp), style = MaterialTheme.typography.bodyMedium,
+                    color = if ("hata" in it.lowercase()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+                HorizontalDivider()
+            }
+        }
     }
 }
 
@@ -116,40 +262,47 @@ private fun LogScreen() {
 @Composable
 private fun AccessScreen() {
     val c = LocalContext.current
-    var tick by remember { mutableIntStateOf(0) }
-    LifecycleResumeEffect(Unit) { tick++; onPauseOrDispose { } }
+    val macros by Engine.store.macros.collectAsStateWithLifecycle()
+    var refresh by remember { mutableIntStateOf(0) }
+    val tick = resumeCount() + refresh
+    val request = rememberAccessRequest { refresh++ }
+    val needed = remember(macros) { macros.filter { it.enabled }.flatMap { Catalog.accesses(it) }.toSet() }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        tick++
+        refresh++
         if (!ok) c.open(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, c.packageName))
     }
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { Text("Yalnızca kullandığın özelliklerin iznini ver.") }
+        item {
+            Text("İzinler", style = MaterialTheme.typography.headlineSmall)
+            Text("Yalnızca kullandığın özelliklerin iznini ver.", style = MaterialTheme.typography.bodyMedium)
+        }
         item {
             val ok = remember(tick) { NotificationManagerCompat.from(c).areNotificationsEnabled() }
-            AccessRow("Bildirim gösterme", "Makro bildirimleri için.", ok) {
+            AccessRow("Bildirim gösterme", "Makro bildirimleri için.", ok, false) {
                 if (Build.VERSION.SDK_INT >= 33) ask.launch(Manifest.permission.POST_NOTIFICATIONS)
                 else c.open(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, c.packageName))
             }
         }
         item {
             val ok = remember(tick) { c.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(c.packageName) }
-            AccessRow("Pil kısıtlaması olmadan çalışma", "Telefonun uygulamayı arka planda kapatmasını azaltır.", ok) {
+            AccessRow("Pil kısıtlaması olmadan çalışma", "Telefonun uygulamayı arka planda kapatmasını azaltır.", ok, false) {
                 c.open(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, "package:${c.packageName}".toUri()))
             }
         }
-        items(Access.entries) { a ->
-            AccessRow(Accesses.title(a), Accesses.reason(a), remember(tick) { Accesses.granted(c, a) }) { c.open(Accesses.settings(c, a)) }
+        items(Access.entries.sortedByDescending { it in needed }) { a ->
+            AccessRow(Accesses.title(a), Accesses.reason(a), remember(tick) { Accesses.granted(c, a) }, a in needed) { request(a) }
         }
     }
 }
 
 @Composable
-private fun AccessRow(title: String, reason: String, granted: Boolean, onClick: () -> Unit) {
+private fun AccessRow(title: String, reason: String, granted: Boolean, needed: Boolean, onClick: () -> Unit) {
     Card(Modifier.fillMaxWidth()) {
         Row(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
                 Text(reason, style = MaterialTheme.typography.bodyMedium)
+                if (needed && !granted) Text("Açık makroların bunu kullanıyor", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
             if (granted) Text("Verildi", color = Kind.CONSTRAINT.color()) else Button(onClick) { Text("Ver") }
         }

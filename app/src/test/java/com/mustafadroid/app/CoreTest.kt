@@ -19,6 +19,7 @@ class CoreTest {
         override fun values() = mapOf("battery" to "15")
         override fun getVars() = v
         override fun setVar(name: String, value: String) { v[name] = value }
+        override fun removeVar(name: String) { v.remove(name) }
         override fun log(message: String) { logs += message }
     }
     private fun run(vararg a: Item, host: FakeHost = FakeHost(), event: Event = Event("test")) =
@@ -101,5 +102,106 @@ class CoreTest {
     @Test fun macroJsonRoundTrip() {
         val m = Macro("Gece", triggers = listOf(item("time", "time" to "23:00")))
         assertEquals(m, Json.decodeFromString<Macro>(Json.encodeToString(m)))
+    }
+    @Test fun elseIfRunsOnlyFirstMatchingBranch() {
+        fun branch(kind: String, right: String) = item(kind, "left" to "{battery}", "op" to "=", "right" to right)
+        fun go(a: String, b: String) = run(branch("if", a), item("toast", "text" to "1"), branch("elseif", b), item("toast", "text" to "2"),
+            branch("elseif", "15"), item("toast", "text" to "3"), item("else"), item("toast", "text" to "4"), item("endif"), item("toast", "text" to "son")).done
+        assertEquals(listOf("1", "son"), go("15", "15")); assertEquals(listOf("2", "son"), go("0", "15")); assertEquals(listOf("3", "son"), go("0", "0"))
+        assertNotNull(Blocks.parse(listOf(item("if"), item("else"), item("elseif"), item("endif"))).error)
+    }
+    @Test fun whileBreakContinueStop() {
+        val counter = arrayOf(item("set_var", "name" to "i", "value" to "0"), item("while", "left" to "{v=i}", "op" to "<", "right" to "5"),
+            item("calc", "expr" to "{v=i}+1", "var" to "i"))
+        fun at(n: String, then: String) = arrayOf(item("if", "left" to "{v=i}", "op" to "=", "right" to n), item(then), item("endif"))
+        val tail = arrayOf(item("toast", "text" to "{v=i}"), item("endloop"), item("toast", "text" to "son"))
+        assertEquals(listOf("1", "2", "3", "4", "5", "son"), run(*counter, *tail).done)
+        assertEquals(listOf("1", "2", "son"), run(*counter, *at("3", "break"), *tail).done)
+        assertEquals(listOf("1", "2", "4", "5", "son"), run(*counter, *at("3", "continue"), *tail).done)
+        assertEquals(listOf("1", "2"), run(*counter, *at("3", "stop"), *tail).done)
+        assertNotNull(Blocks.parse(listOf(item("break"))).error)
+    }
+    @Test fun endlessLoopIsStopped() {
+        val h = run(item("while", "left" to "1", "op" to "=", "right" to "1"), item("endloop"))
+        assertTrue(h.logs.single().contains("çok fazla adım"))
+    }
+    @Test fun loopCountCanBeZeroOrVariable() {
+        assertEquals(listOf("son"), run(item("loop", "count" to "0"), item("toast", "text" to "x"), item("endloop"), item("toast", "text" to "son")).done)
+        val h = run(item("set_var", "name" to "n", "value" to "2"), item("loop", "count" to "{v=n}"), item("toast", "text" to "x"), item("endloop"))
+        assertEquals(2, h.done.size)
+        assertNull(Catalog.validate(Catalog.find(Kind.ACTION, "loop")!!, mapOf("count" to "{v=n}")))
+        assertNotNull(Catalog.validate(Catalog.find(Kind.TRIGGER, "interval")!!, mapOf("minutes" to "{v=n}")))
+    }
+    private fun fails(block: () -> Unit) = assertTrue(runCatching(block).exceptionOrNull() is IllegalStateException)
+    @Test fun calculator() {
+        assertEquals("7", Compute.calc("1 + 2 * 3")); assertEquals("9", Compute.calc("(1+2)*3")); assertEquals("-2.5", Compute.calc("-5/2"))
+        assertEquals("0.3", Compute.calc("0,1+0,2")); assertEquals("1", Compute.calc("10 % 3")); assertEquals("100", Compute.calc("50*2")); assertEquals("-1", Compute.calc("1-1-1"))
+        for (bad in listOf("", "1/0", "2+", "(1", "1)", "a+1", "1 2")) fails { Compute.calc(bad) }
+    }
+    @Test fun textAndJson() {
+        assertEquals("İSTANBUL", Compute.text("upper", "istanbul", "", "")); assertEquals("a-b", Compute.text("replace", "a b", " ", "-"))
+        assertEquals("482913", Compute.text("extract", "Kodun: 482913.", "(\\d{6})", "")); assertEquals("", Compute.text("extract", "yok", "\\d+", ""))
+        fails { Compute.text("extract", "x", "(", "") }
+        val j = """{"hava":{"gunler":[{"derece":7},{"derece":9.5}]},"ok":true}"""
+        assertEquals("9.5", Compute.json(j, "hava.gunler[1].derece")); assertEquals("true", Compute.json(j, "ok"))
+        fails { Compute.json(j, "hava.yok") }; fails { Compute.json("bozuk {", "a") }
+        repeat(50) { assertTrue(Compute.random(3, 5).toInt() in 3..5) }
+    }
+    @Test fun factConstraintsAndAnyMode() {
+        val s = DeviceState(tuesday, 50, charging = true, screenOn = true, vars = mapOf("mod" to "ev")) { mapOf("wifi" to "on", "foreground_app" to "a.b")[it] }
+        assertTrue(Rules.allows(item("wifi", "state" to "on"), s)); assertFalse(Rules.allows(item("wifi", "state" to "off"), s))
+        assertFalse("bilinmeyen durum", Rules.allows(item("music", "state" to "off"), s))
+        assertTrue(Rules.allows(item("variable", "name" to "mod", "op" to "=", "value" to "ev"), s))
+        assertTrue(Rules.allows(item("foreground_app", "package" to "x", "state" to "off"), s))
+        assertTrue(Rules.allows(item("day_of_month", "from" to "20", "to" to "5"), s)); assertFalse(Rules.allows(item("month", "month" to "1"), s))
+        val m = Macro("x", constraints = listOf(item("wifi", "state" to "on"), item("wifi", "state" to "off")))
+        assertFalse(Rules.allows(m, s)); assertTrue(Rules.allows(m.copy(anyConstraint = true), s))
+        assertTrue(Rules.allows(Macro("x", anyConstraint = true), s))
+        assertFalse(Rules.allows(m.copy(anyConstraint = true, constraints = listOf(item("wifi", "state" to "on").copy(enabled = false), item("wifi", "state" to "off"))), s))
+    }
+    @Test fun newTriggers() {
+        val bt = Event("bluetooth", mapOf("state" to "on", "bt_name" to "Galaxy Buds"))
+        assertTrue(Rules.matches(item("bluetooth", "state" to "on", "name" to "buds"), bt)); assertTrue(Rules.matches(item("bluetooth", "state" to "on"), bt))
+        assertFalse(Rules.matches(item("bluetooth", "state" to "off"), bt)); assertFalse(Rules.matches(item("bluetooth", "state" to "on", "name" to "araba"), bt))
+        assertTrue(Rules.matches(item("variable", "name" to "a"), Event("variable", mapOf("var_name" to "a")))); assertFalse(Rules.matches(item("manual"), Event("manual")))
+    }
+    /** Katalogdaki her tetikleyici ve kısıt, kurallarda gerçekten karşılanıyor olmalı. */
+    @Test fun everyCatalogPartIsHandled() {
+        val scheduled = setOf("time", "interval", "manual")
+        for (d in Catalog.all.filter { it.kind == Kind.TRIGGER && it.type !in scheduled }) {
+            val t = Catalog.create(d).let { it.copy(params = it.params.mapValues { (_, v) -> v.ifEmpty { "x" } }) }
+            val e = Event(d.type, mapOf("state" to t["state"], "app_package" to "x", "bt_name" to "x", "var_name" to "x", "not_text" to "x", "previous" to "20", "level" to "19"))
+            assertTrue(d.type, Rules.matches(t, e))
+        }
+        for (d in Catalog.all.filter { it.kind == Kind.CONSTRAINT }) {
+            val base = Catalog.create(d).let { it.copy(params = it.params.mapValues { (_, v) -> v.ifEmpty { "x" } }) }
+            val s = DeviceState(LocalDateTime.of(2026, 1, 5, 12, 0), 50, charging = true, screenOn = true, vars = mapOf("x" to "x")) { if (it == "foreground_app") "x" else base["state"] }
+            assertTrue(d.type, Rules.allows(base, s))
+        }
+    }
+    @Test fun phoneNumbersCannotCarryOperatorCodes() {
+        assertEquals("+905551112233", PhoneNumber.clean("+90 (555) 111-22 33"))
+        for (bad in listOf("*#06#", "**21*555#", "tel:112", "", "12")) assertNull(bad, PhoneNumber.clean(bad))
+    }
+    @Test fun loopGuardStopsBurstsOnly() {
+        val g = LoopGuard(limit = 3, windowMs = 1000)
+        assertTrue((0L..2L).all { g.allow("a", it) }); assertFalse(g.allow("a", 3)); assertTrue(g.allow("b", 3))
+        assertTrue((1..10).all { g.allow("c", it * 600L) })
+    }
+    @Test fun backupRoundTripIsSafe() {
+        val a = Macro("A", triggers = listOf(item("manual")), actions = listOf(item("toast", "text" to "x")))
+        val b = Macro("B", triggers = listOf(item("manual")), actions = listOf(item("macro_run", "macro" to a.id)))
+        val (a2, b2) = Backup.decode(Backup.encode(listOf(a, b)))
+        assertFalse(a2.enabled || b2.enabled); assertNotEquals(a.id, a2.id); assertEquals(a2.id, b2.actions[0]["macro"]); assertEquals("A", a2.name)
+        fails { Backup.decode("[]") }; fails { Backup.decode("""{"app":"baska","version":1,"macros":[]}""") }
+    }
+    @Test fun templatesAreValid() { Templates.all.forEach { assertNull(it.description, Catalog.validate(it.macro)) } }
+    @Test fun oldMacroFilesStillOpen() {
+        val old = """{"name":"Eski","enabled":true,"triggers":[{"type":"screen","params":{"state":"on"},"enabled":true,"id":"1"}],"actions":[],"constraints":[],"id":"m"}"""
+        assertEquals("Eski", Json.decodeFromString<Macro>(old).name)
+    }
+    @Test fun accessIsAskedOnlyWhenNeeded() {
+        assertTrue(Catalog.accesses(Kind.ACTION, item("volume", "stream" to "music")).isEmpty())
+        assertEquals(listOf(Access.DND), Catalog.accesses(Kind.ACTION, item("volume", "stream" to "ring")))
     }
 }
