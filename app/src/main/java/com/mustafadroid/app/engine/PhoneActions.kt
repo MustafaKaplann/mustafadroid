@@ -104,7 +104,14 @@ class PhoneActions(private val context: Context, private val device: DeviceActio
 
             "photo_take" -> { capture(Access.CAMERA); result(Captures.run(context, "photo", a["camera"] == "front")) }
             "video_record" -> { capture(Access.CAMERA, Access.MICROPHONE); result(Captures.run(context, "video", a["camera"] == "front", number("seconds", 1L..300L))) }
-            "audio_record" -> { capture(Access.MICROPHONE); result(Captures.run(context, "audio", seconds = number("seconds", 1L..3600L))) }
+            "audio_record" -> {
+                capture(Access.MICROPHONE)
+                if (a["source"] == "voice") device.need(Access.ACCESSIBILITY)
+                result(Captures.run(context, "audio", seconds = number("seconds", 1L..10_800L), source = a["source"], untilCallEnds = a["until"] == "call", name = a["name"]) { peak ->
+                    if (peak == 0) Engine.store.addLog("Ses kaydı tamamen sessiz çıktı; Android mikrofonu bu sırada vermemiş olabilir")
+                    if (a["level_var"].isNotBlank()) setVar(a["level_var"].trim(), "$peak")
+                })
+            }
             "sound_level" -> { capture(Access.MICROPHONE); result(Captures.run(context, "level")) }
             "photo_open_last" -> {
                 device.need(Access.MEDIA)

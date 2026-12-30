@@ -22,7 +22,8 @@ internal fun Catalog.screenTriggers(): List<Def> {
         trigger("volume_long", "Ses tuşuna uzun basınca", ui, Field("key", "Tuş", FieldKind.CHOICE, "up", listOf("up" to "Ses artırma", "down" to "Ses azaltma")), access = Access.ACCESSIBILITY,
             hint = "Bu makro açıkken tuşun kısa basışı ses düzeyini bir adım değiştirir, basılı tutmak sesi sürekli değiştirmez."),
         trigger("swipe", "Kenardan kaydırınca", ui, Field("edge", "Kenar", FieldKind.CHOICE, "left", listOf("left" to "Sol", "right" to "Sağ")),
-            Field("part", "Kenarın neresi", FieldKind.CHOICE, "top", listOf("top" to "Üst", "center" to "Orta", "bottom" to "Alt")), access = Access.OVERLAY,
+            Field("part", "Kenarın neresi", FieldKind.CHOICE, "top", listOf("top" to "Üst", "center" to "Orta", "bottom" to "Alt")),
+            Field("lock", "Nerede", FieldKind.CHOICE, "off", listOf("off" to "Kilit açıkken", "on" to "Yalnız kilit ekranında"), required = false), access = Access.OVERLAY,
             hint = "Kenarın o bölümüne ince, görünmez bir şerit konur; şeridin altına dokunulamaz. Hareketle gezinme açıksa \"geri\" hareketiyle karışabilir."),
 
         trigger("scene", "Kendi ekranım", by, sceneName(), Field("what", "Ne zaman", FieldKind.CHOICE, "button", listOf("button" to "Düğmeye basılınca", "on" to "Açılınca", "off" to "Kapanınca")),

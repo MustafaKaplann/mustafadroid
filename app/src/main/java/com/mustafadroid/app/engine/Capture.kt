@@ -38,18 +38,18 @@ import kotlin.math.sqrt
  * Uzun ses kaydı o ekrandan başlatılan mikrofon servisiyle sürer; kayıt boyunca bildirim ve sistemin mikrofon işareti görünür.
  */
 object Captures {
-    class Job(val kind: String, val front: Boolean, val seconds: Long) { val done = CompletableDeferred<String>(); @Volatile var recording = false }
+    class Job(val kind: String, val front: Boolean, val seconds: Long, val source: String = "", val untilCallEnds: Boolean = false, val name: String = "") { @Volatile var peak = 0; val done = CompletableDeferred<String>(); @Volatile var recording = false }
     val jobs = ConcurrentHashMap<String, Job>()
 
-    suspend fun run(context: Context, kind: String, front: Boolean = false, seconds: Long = 1): String {
+    suspend fun run(context: Context, kind: String, front: Boolean = false, seconds: Long = 1, source: String = "", untilCallEnds: Boolean = false, name: String = "", onPeak: (Int) -> Unit = {}): String {
         if (Build.VERSION.SDK_INT < 29) error("Android 10 gerekiyor")
         val id = UUID.randomUUID().toString()
-        val job = Job(kind, front, seconds)
+        val job = Job(kind, front, seconds, source, untilCallEnds, name)
         jobs[id] = job
         try {
             context.startActivity(Intent(context, CaptureActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS).putExtra("id", id))
-            return withTimeoutOrNull(seconds * 1000 + 30_000) { job.done.await() } ?: error("kayıt zamanında bitmedi")
+            return withTimeoutOrNull(seconds * 1000 + 30_000) { job.done.await() }?.also { onPeak(job.peak) } ?: error("kayıt zamanında bitmedi")
         } finally {
             jobs.remove(id)
             if (job.recording) context.stopService(Intent(context, RecordService::class.java))
@@ -58,7 +58,7 @@ object Captures {
 }
 
 /** Galeriye yazılan dosya. Bitene kadar başka uygulamalara görünmez. */
-private class Output(private val context: Context, kind: String) {
+private class Output(private val context: Context, kind: String, label: String = "") {
     val uri: Uri
     init {
         val (base, folder, mime) = when (kind) {
@@ -67,7 +67,10 @@ private class Output(private val context: Context, kind: String) {
             "video" -> Triple(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, "Movies/mustafadroid", "video/mp4")
             else -> Triple(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, "Music/mustafadroid", "audio/mp4")
         }
-        val name = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss"))
+        val name = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss")).let { date ->
+            val clean = label.replace(Regex("""[\\/:*?"<>|\p{Cntrl}]"""), " ").trim().take(60)
+            if (clean.isEmpty()) date else "$clean $date"
+        }
         uri = context.contentResolver.insert(base, ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, name)
             put(MediaStore.MediaColumns.MIME_TYPE, mime)
@@ -235,10 +238,15 @@ class RecordService : Service() {
         job = j
         j.recording = true // Yalnız kaydı yapan makro servisi durdurabilir.
         try {
-            val o = Output(this, "audio").also { out = it }
+            val o = Output(this, "audio", j.name).also { out = it }
             val f = o.open().also { file = it }
             recorder = (if (Build.VERSION.SDK_INT >= 31) MediaRecorder(this) else MediaRecorder()).apply {
-                setAudioSource(MediaRecorder.AudioSource.MIC)
+                setAudioSource(when (j.source) {
+                    "voice" -> MediaRecorder.AudioSource.VOICE_RECOGNITION
+                    "comm" -> MediaRecorder.AudioSource.VOICE_COMMUNICATION
+                    "line" -> MediaRecorder.AudioSource.VOICE_CALL
+                    else -> MediaRecorder.AudioSource.MIC
+                })
                 setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
                 setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
                 setAudioEncodingBitRate(96_000)
@@ -248,6 +256,9 @@ class RecordService : Service() {
                 start()
             }
             scope.launch { delay(j.seconds * 1000); stopSelf() }
+            // Android mikrofonu vermeyince hata çıkmaz, dosyaya sessizlik yazılır; bunu en yüksek düzeyden anlıyoruz.
+            scope.launch { while (true) { delay(500); recorder?.let { j.peak = maxOf(j.peak, loudness(it.maxAmplitude)) } } }
+            if (j.untilCallEnds) scope.launch { callEnd(); stopSelf() }
         } catch (e: Exception) {
             recorder?.release(); recorder = null
             j.done.completeExceptionally(IllegalStateException("kayıt başlatılamadı: ${e.message}"))
@@ -255,6 +266,16 @@ class RecordService : Service() {
         }
         started.mark(id)
         return START_NOT_STICKY
+    }
+
+    private fun loudness(amplitude: Int) = if (amplitude <= 0) 0 else ((20 * log10(amplitude / 32767.0) + 70) / 70 * 100).toInt().coerceIn(1, 100)
+
+    /** Görüşme başlayana kadar en çok 10 saniye bekler, sonra bitişini kollar. */
+    private suspend fun callEnd() {
+        fun inCall() = Engine.facts.read("in_call") == "on"
+        withTimeoutOrNull(10_000) { while (!inCall()) delay(300) } ?: return
+        var quiet = 0
+        while (quiet < 2) { delay(500); quiet = if (inCall()) 0 else quiet + 1 }
     }
 
     /** Süre dolunca, "Durdur" denince ve makro durdurulunca kayıt burada kapanır; o ana kadarki bölüm saklanır. */

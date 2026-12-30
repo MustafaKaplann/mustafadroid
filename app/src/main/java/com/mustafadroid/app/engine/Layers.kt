@@ -3,6 +3,7 @@ package com.mustafadroid.app.engine
 import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
+import android.app.KeyguardManager
 import android.content.Context
 import android.content.pm.ActivityInfo
 import android.content.res.ColorStateList
@@ -19,6 +20,7 @@ import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.text.Editable
 import android.text.TextWatcher
@@ -36,19 +38,23 @@ class Layers(private val context: Context) {
     private val main = Handler(Looper.getMainLooper())
     private val wm = context.getSystemService(WindowManager::class.java)
     private val views = ConcurrentHashMap<String, View>()
+    /** Kilit ekranının üstündeki şeritler erişilebilirlik servisinin penceresidir; her katman eklendiği yerden kaldırılır. */
+    private val homes = ConcurrentHashMap<String, WindowManager>()
     private val timers = HashMap<String, Runnable>()
     private val closing = ConcurrentHashMap<String, CompletableDeferred<Unit>>()
 
     private fun dp(v: Int) = (v * context.resources.displayMetrics.density).toInt()
     private val screen get() = context.resources.displayMetrics
+    private var lockHome: UiService? = null
     fun has(key: String) = views.containsKey(key)
 
     private fun params(w: Int, h: Int, flags: Int, where: Int) = WindowManager.LayoutParams(w, h, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, flags, PixelFormat.TRANSLUCENT).apply { gravity = where }
 
     /** Ana iş parçacığında çağrılır. Süre dolunca katman kendiliğinden kalkar. */
-    private fun put(key: String, v: View, p: WindowManager.LayoutParams, seconds: Long = 0) {
+    private fun put(key: String, v: View, p: WindowManager.LayoutParams, seconds: Long = 0, home: WindowManager = wm) {
         drop(key)
-        wm.addView(v, p)
+        home.addView(v, p)
+        homes[key] = home
         views[key] = v
         if (seconds > 0) { val r = Runnable { drop(key) }; timers[key] = r; main.postDelayed(r, seconds * 1000) }
     }
@@ -56,7 +62,7 @@ class Layers(private val context: Context) {
     private fun drop(key: String) {
         timers.remove(key)?.let(main::removeCallbacks)
         val v = views.remove(key) ?: return
-        runCatching { wm.removeView(v) }
+        (homes.remove(key) ?: wm).let { runCatching { it.removeView(v) } }
         closing.remove(key)?.complete(Unit)
         if (key.startsWith(SCENE)) Engine.fire(Event("scene", mapOf("name" to key.removePrefix(SCENE), "what" to "off")))
         if (key == "drawer") Engine.fire(Event("drawer", mapOf("state" to "off")))
@@ -290,17 +296,26 @@ class Layers(private val context: Context) {
     /** Etkin makrolara göre şeritleri kurar. */
     fun update() = main.post {
         val allowed = Accesses.granted(context, Access.OVERLAY)
-        val want = if (!allowed) emptySet() else Engine.items("swipe").map { "strip:${it["edge"]}:${it["part"]}" }.toSet()
+        val swipes = Engine.items("swipe")
+        // Kilit şeridi yalnız kilitliyken durur; kilit açıkken ekranın kenarını kapatmaz.
+        val locked = !context.getSystemService(PowerManager::class.java).isInteractive || context.getSystemService(KeyguardManager::class.java).isKeyguardLocked
+        val service = UiService.live
+        if (service !== lockHome) { views.keys.filter { it.endsWith(":lock") }.forEach(::drop); lockHome = service }
+        val want = swipes.mapNotNull { s ->
+            val key = "strip:${s["edge"]}:${s["part"]}"
+            if (s["lock"] == "on") "$key:lock".takeIf { locked && service != null } else key.takeIf { allowed }
+        }.toSet()
         views.keys.filter { it.startsWith("strip:") && it !in want }.forEach(::drop)
         want.filterNot(::has).forEach { key ->
             val (_, edge, part) = key.split(':')
-            strip(key, edge, part, false) { Engine.fire(Event("swipe", mapOf("edge" to edge, "part" to part))) }
+            val lock = key.endsWith(":lock")
+            strip(key, edge, part, false, if (lock) service else null) { Engine.fire(Event("swipe", mapOf("edge" to edge, "part" to part, "lock" to if (lock) "on" else "off"))) }
         }
         if (allowed && Engine.uses("drawer_item")) { if (!has("handle")) strip("handle", "right", "center", true) { openDrawer() } } else drop("handle")
     }
 
     @SuppressLint("ClickableViewAccessibility") // Yalnız kaydırma hareketi dinleniyor.
-    private fun strip(key: String, edge: String, part: String, visible: Boolean, onSwipe: () -> Unit) {
+    private fun strip(key: String, edge: String, part: String, visible: Boolean, service: UiService? = null, onSwipe: () -> Unit) {
         val v = View(context)
         if (visible) v.background = GradientDrawable().apply { setColor(0x883E8EF7.toInt()); cornerRadius = dp(4).toFloat() }
         var start = 0f
@@ -314,8 +329,9 @@ class Layers(private val context: Context) {
         }
         val h = if (visible) dp(96) else screen.heightPixels / 4
         runCatching {
-            put(key, v, params(dp(if (visible) 8 else 14), h, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, (if (edge == "right") Gravity.END else Gravity.START) or when (part) { "top" -> Gravity.TOP; "bottom" -> Gravity.BOTTOM; else -> Gravity.CENTER_VERTICAL })
-                .apply { if (part != "center") y = dp(64) })
+            put(key, v, params(dp(if (visible) 8 else if (service != null) 28 else 14), h, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, (if (edge == "right") Gravity.END else Gravity.START) or when (part) { "top" -> Gravity.TOP; "bottom" -> Gravity.BOTTOM; else -> Gravity.CENTER_VERTICAL })
+                .apply { if (part != "center") y = dp(64); if (service != null) type = WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY },
+                home = service?.getSystemService(WindowManager::class.java) ?: wm)
         }.onFailure { Engine.store.addLog("Hata, kenar şeridi: ${it.message}") }
     }
 

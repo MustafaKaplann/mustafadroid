@@ -486,6 +486,24 @@ class CoreTest {
         assertEquals(3, template("Unutulan feneri kapat", by("torch")) { if (it.type == "wait_event") "hayır" else null }.size)
         assertEquals(1, template("Telefonumu bul", by("sms"), facts = mapOf("locked" to "off")).count { it.startsWith("sound") })
     }
+    @Test fun lockScreenSongTemplate() {
+        fun at(edge: String): String? { var key: String? = null; template("Kilit ekranında şarkı değiştir", Event("swipe", mapOf("edge" to edge, "part" to "top", "lock" to "on"))) { if (it.type == "media") key = it["key"]; null }; return key }
+        assertEquals("next", at("right")); assertEquals("previous", at("left"))
+        val m = Templates.all.single { it.macro.name == "Kilit ekranında şarkı değiştir" }.macro
+        assertEquals(setOf(Access.ACCESSIBILITY), Catalog.accesses(m))
+        fun hit(t: Item, lock: String) = Rules.matches(t, Event("swipe", mapOf("edge" to t["edge"], "part" to "top", "lock" to lock)))
+        assertTrue(hit(m.triggers[0], "on")); assertFalse(hit(m.triggers[0], "off"))
+        // Eski kayıtlarda "lock" alanı yok; onlar yalnız kilit açıkken çalışmaya devam eder.
+        val old = item("swipe", "edge" to "left", "part" to "top")
+        assertTrue(hit(old, "off")); assertFalse(hit(old, "on"))
+    }
+    @Test fun callRecordingTemplates() {
+        assertEquals(4, template("Arama kaydı denemesi", by("call")).count { it.startsWith("audio_record") })
+        val record = Templates.all.single { it.macro.name == "Görüşmeyi kaydet" }.macro
+        assertTrue(Catalog.accesses(record).containsAll(listOf(Access.ACCESSIBILITY, Access.MICROPHONE, Access.PHONE_STATE)))
+        assertFalse(Access.ACCESSIBILITY in Catalog.accesses(Kind.ACTION, item("audio_record", "seconds" to "30")))
+        assertNull(Catalog.validate(Catalog.find(Kind.ACTION, "audio_record")!!, mapOf("seconds" to "30")))
+    }
     @Test fun oldMacroFilesStillOpen() {
         val old = """{"name":"Eski","enabled":true,"triggers":[{"type":"screen","params":{"state":"on"},"enabled":true,"id":"1"}],"actions":[],"constraints":[],"id":"m"}"""
         assertEquals("Eski", Json.decodeFromString<Macro>(old).name)

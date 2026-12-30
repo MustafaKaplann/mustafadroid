@@ -110,7 +110,7 @@ object Rules {
             "screen_text", "floating", "drawer_item", "power_menu", "icon_shortcut" -> t["text"] == d("text")
             "ui_click", "toast" -> (t["package"].isBlank() || t["package"] == d("app_package")) && "${d("clicked_text")}${d("toast_text")}".contains(t["contains"].trim(), ignoreCase = true)
             "volume_long" -> t["key"] == d("key")
-            "swipe" -> t["edge"] == d("edge") && t["part"] == d("part")
+            "swipe" -> t["edge"] == d("edge") && t["part"] == d("part") && (t["lock"] == "on") == (d("lock") == "on")
             "scene" -> t["name"].trim() == d("name") && t["what"] == d("what") && (t["what"] != "button" || t["text"].isBlank() || t["text"].trim() == d("button").trim())
             "file_changed" -> t["folder"] == d("folder") && (t["what"] == "any" || t["what"] == d("what")) && d("file_name").contains(t["contains"].trim(), ignoreCase = true)
             "file_opened", "share_file" -> d("file_name").contains(t["contains"].trim(), ignoreCase = true)

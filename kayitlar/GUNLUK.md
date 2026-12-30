@@ -219,3 +219,13 @@ Hepsi `C:\Users\Mustafa\mustafadroid-tools` altında; bilgisayardaki mevcut Node
 - **Not:** LDPlayer, kurulumdan hemen sonra açılan uygulamayı bir kez kendisi kapattı (günlükte "remove task"); uygulama çökmesi değildi.
 - SHA-256 `37a6e76f96dace1e6a6e4dd80a9628ee0ce8c187afaad6cb146b59d5b8a0cdb0`. İmza 0.11.0 ile aynı.
 - Drive'daki `mustafadroid.apk` bu sürümle değiştirildi; buluta ulaştığı doğrulandı.
+
+### Sürüm 0.13.0: mağazadan gelen ilk fikirler (2026-12-30)
+- **İstek (Mustafa):** MacroDroid mağazasında beğendiği makroların aynısı bizde olsun. İlk istekler: telefon görüşmesi kaydı ve kilit ekranında kaydırarak şarkı değiştirme (şablon 393). Telefonunda "Aramaları kaydet" özelliği yok (kendi beyanı).
+- **Ses kaydet:** "Görüşme bitince dur", ses kaynağı seçimi (mikrofon, sesli komut, internet görüşmesi, telefon hattı), dosya adı ve en yüksek ses düzeyini değişkene yazma eklendi; süre sınırı 1 saatten 3 saate çıktı. Kayıt tamamen sessizse günlüğe yazılır.
+- **Kenardan kaydırınca:** "Yalnız kilit ekranında" seçeneği. Şerit erişilebilirlik penceresidir, kilit açılınca kalkar. Eski kayıtlar değişmeden çalışır.
+- **3 yeni hazır makro** (toplam 22, "Müzik ve arama" grubu): Kilit ekranında şarkı değiştir, Arama kaydı denemesi, Görüşmeyi kaydet.
+- **Kontroller:** 88/88 test, lint hatası yok. LDPlayer'da (Android 9) şerit kilit ekranında göründü, sağ ve sol kaydırma doğru algılandı, kilit açılınca kalktı; çökme yok. Emülatör eski hâline getirildi.
+- **Denenmedi:** Ses kaydı ve görüşme kaydı hiç çalıştırılmadı (Android 10 ister). Şarkının gerçekten değiştiği de müzikle denenmedi. Mustafa'nın telefonunda karşı tarafın duyulup duyulmadığı bilinmiyor; "Arama kaydı denemesi" bunu ölçmek için.
+- **Şablon 270 (YouTube indirici):** Videoyu makro indirmiyor; kopyalanan bağlantıyı y2mate.com'da açıyor. O site Ekim 2025'te IFPI tarafından kapatıldı. Bizde yapılmadı.
+- SHA-256 `65ba4c54134b7430285e9cad1f4496b2eb83d54fdb584f314e8d6dd258648716`. Drive'daki `mustafadroid.apk` bu sürümle değiştirildi.

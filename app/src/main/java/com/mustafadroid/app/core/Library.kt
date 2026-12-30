@@ -42,6 +42,11 @@ object Templates {
     /** Karşılaştırma yerine kısıtlara bakan "Eğer". */
     private fun whenever(vararg constraints: Item) = a("if", "when" to Nested.encode(constraints.toList()))
     private fun by(trigger: String) = c("by_trigger", "trigger" to trigger)
+    /** Kaynağı deneyip en yüksek ses düzeyini değişkene yazar; kaynak hiç açılmazsa "açılmadı" kalır. */
+    private fun tryLine(source: String, name: String, result: String) = listOf(
+        a("set_var", "name" to result, "value" to "açılmadı"),
+        a("audio_record", "seconds" to "10", "source" to source, "name" to name, "level_var" to result))
+    private const val CALLS = "Müzik ve arama"
     private const val DAILY = "Günlük hayat"
     private const val SAFETY = "Güvenlik"
     private const val FOCUS = "Odak ve uyku"
@@ -79,6 +84,32 @@ object Templates {
                 a("if", "left" to "{v=not}", "op" to "!=", "right" to ""),
                 a("set_var", "name" to "notlar", "value" to "{v=notlar}\n{date} {time}  {v=not}"),
                 a("toast", "text" to "Not eklendi"),
+                a("endif")))
+        },
+
+        Template("Ekran kilitliyken müziği değiştirir: sağ üst kenardan içeri kaydırınca sonraki, sol üst kenardan içeri kaydırınca önceki şarkı.", CALLS) {
+            Macro("Kilit ekranında şarkı değiştir", triggers = listOf("right", "left").map { t("swipe", "edge" to it, "lock" to "on") }, constraints = listOf(c("music")), actions = listOf(
+                a("if", "left" to "{edge}", "op" to "=", "right" to "right"),
+                a("media", "key" to "next"),
+                a("else"),
+                a("media", "key" to "previous"),
+                a("endif"),
+                a("vibrate", "ms" to "60")))
+        },
+        Template("Önce bunu dene: bir görüşmenin ilk 40 saniyesinde dört ses kaynağını onar saniye kaydeder, sonra hangisinde ses olduğunu bildirir. Karşı tarafa söyleyerek yap.", CALLS) {
+            Macro("Arama kaydı denemesi", triggers = listOf(t("call", "state" to "active")), actions = listOf(a("wait", "seconds" to "2")) +
+                tryLine("voice", "Deneme 1 sesli komut", "kayit_1") + tryLine("mic", "Deneme 2 mikrofon", "kayit_2") +
+                tryLine("comm", "Deneme 3 internet görüşmesi", "kayit_3") + tryLine("line", "Deneme 4 telefon hattı", "kayit_4") +
+                a("notify", "title" to "Arama kaydı denemesi bitti", "text" to "Ses düzeyi (0 = sessiz). Sesli komut: {v=kayit_1}, mikrofon: {v=kayit_2}, internet görüşmesi: {v=kayit_3}, telefon hattı: {v=kayit_4}. Dosyalar Müzik/mustafadroid içinde."))
+        },
+        Template("Görüşme başlayınca kaydeder, bitince durur. Karşı tarafın duyulup duyulmadığı telefona bağlı; hoparlör açıkken daha iyi duyulur. Kaydettiğini karşı tarafa söyle.", CALLS) {
+            Macro("Görüşmeyi kaydet", triggers = listOf(t("call", "state" to "active")), actions = listOf(
+                a("toast", "text" to "Görüşme kaydediliyor. Karşı tarafa söylemeyi unutma"),
+                a("audio_record", "seconds" to "10800", "until" to "call", "source" to "voice", "name" to "Arama", "var" to "son_arama_kaydi", "level_var" to "son_arama_sesi"),
+                a("if", "left" to "{v=son_arama_sesi}", "op" to "=", "right" to "0"),
+                a("notify", "title" to "Görüşme kaydı sessiz çıktı", "text" to "Android mikrofonu vermedi. Eylemdeki ses kaynağını değiştirip yeniden dene."),
+                a("else"),
+                a("notify", "title" to "Görüşme kaydedildi", "text" to "Müzik/mustafadroid klasöründe"),
                 a("endif")))
         },
 

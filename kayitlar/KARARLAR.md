@@ -91,3 +91,7 @@ Her karar: ne seçildi, neden, kim karar verdi. Değişen karar silinmez; yeni k
 - **Yazı tipleri:** Başlıkta National Park, metinde Barlow. İkisi de SIL Open Font License 1.1; lisans metinleri `app/src/main/assets/lisanslar` içinde, uygulamada Ayarlar'ın altında anılır.
 - **İkonlar:** Hazır paket yerine kendi çizimimiz (`ui/Icons.kt`).
 - **Reddedilen:** Telefonun duvar kâğıdından renk alma (Material You); tür renkleri anlam taşıdığı için sabit kalmalı.
+
+## K-020 · Mağaza fikirlerinden hazır makro (2026-12-30)
+- **Karar veren:** Mustafa. MacroDroid mağazasında beğendiklerini söyler, Claude aynı işi yapan makroyu bizde yazar. Şablonun kendisi kopyalanmaz (I-006).
+- **Görüşme kaydı:** Telefonun kendi kaydedicisi olmadığı için mikrofon yolu seçildi. Android görüşmenin sesini yalnız önceden yüklü, özel izinli uygulamalara veriyor; erişilebilirlik servisine mikrofon istisnası var. Hangi kaynağın çalıştığı telefonda ölçülecek, sonuca göre "Görüşmeyi kaydet" ayarlanacak ya da kaldırılacak.

@@ -71,10 +71,10 @@ class EngineService : Service() {
                 Intent.ACTION_POWER_CONNECTED -> state("power", "on")
                 Intent.ACTION_POWER_DISCONNECTED -> state("power", "off")
                 Intent.ACTION_SCREEN_ON -> {
-                    state("screen", "on"); powerKey()
+                    state("screen", "on"); powerKey(); Engine.layers.update()
                     if (!getSystemService(KeyguardManager::class.java).isKeyguardLocked) Engine.awake() // Kilitsiz telefonda "kilit açıldı" gelmez.
                 }
-                Intent.ACTION_SCREEN_OFF -> { state("screen", "off"); powerKey(); Engine.screenOff() }
+                Intent.ACTION_SCREEN_OFF -> { state("screen", "off"); powerKey(); Engine.screenOff(); Engine.layers.update() }
                 Intent.ACTION_DREAMING_STARTED -> state("dream", "on")
                 Intent.ACTION_DREAMING_STOPPED -> state("dream", "off")
                 UsbManager.ACTION_USB_DEVICE_ATTACHED -> state("usb", "on")
@@ -82,7 +82,7 @@ class EngineService : Service() {
                 NfcAdapter.ACTION_ADAPTER_STATE_CHANGED -> changed("nfc")
                 Intent.ACTION_DOCK_EVENT -> changed("dock")
                 HOTSPOT -> hotspot(intent.getIntExtra("wifi_state", 0), isInitialStickyBroadcast)
-                Intent.ACTION_USER_PRESENT -> { state("screen", "unlocked"); Engine.awake() }
+                Intent.ACTION_USER_PRESENT -> { state("screen", "unlocked"); Engine.awake(); Engine.layers.update() }
                 // Kayıt anında gelen eski durum yeni bir olay değildir.
                 Intent.ACTION_HEADSET_PLUG -> if (!isInitialStickyBroadcast) state("headset", if (intent.getIntExtra("state", 0) == 1) "on" else "off")
                 Intent.ACTION_AIRPLANE_MODE_CHANGED -> changed("airplane")

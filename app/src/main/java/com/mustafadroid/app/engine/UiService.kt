@@ -33,13 +33,14 @@ class UiService : AccessibilityService() {
 
     override fun onServiceConnected() {
         live = this
+        Engine.layers.update()
         scope.launch { Engine.store.macros.collect { listenAsNeeded() } }
         scope.launch { Engine.store.paused.collect { listenAsNeeded() } }
         scope.launch { Engine.changes.collect { listenAsNeeded() } }
     }
 
     override fun onDestroy() {
-        if (live === this) live = null
+        if (live === this) { live = null; Engine.layers.update() }
         scope.cancel()
         super.onDestroy()
     }

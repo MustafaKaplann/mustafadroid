@@ -93,7 +93,11 @@ internal fun Catalog.deviceActions(): List<Def> {
 
         action("photo_take", "Fotoğraf çek", media, camera, uri, access = listOf(Access.CAMERA, Access.OVERLAY), hint = MEDIA_HINT),
         action("video_record", "Video çek", media, camera, number("seconds", "Süre (saniye)", "10", 1L..300L), uri, access = listOf(Access.CAMERA, Access.MICROPHONE, Access.OVERLAY), hint = MEDIA_HINT),
-        action("audio_record", "Ses kaydet", media, number("seconds", "Süre (saniye)", "30", 1L..3600L), uri, access = listOf(Access.MICROPHONE, Access.OVERLAY), hint = "Küçük bir ekran açılıp kapanır, kayıt arka planda sürer. Kayıt boyunca bildirim ve mikrofon işareti görünür. Android 10 ve sonrası gerekir."),
+        action("audio_record", "Ses kaydet", media, number("seconds", "Süre, en fazla (saniye)", "30", 1L..10_800L),
+            Field("until", "Ne zaman dursun", FieldKind.CHOICE, "time", listOf("time" to "Süre dolunca", "call" to "Görüşme bitince"), required = false),
+            Field("source", "Ses kaynağı", FieldKind.CHOICE, "mic", listOf("mic" to "Mikrofon", "voice" to "Sesli komut (görüşme için)", "comm" to "İnternet görüşmesi", "line" to "Telefon hattı"), required = false),
+            text("name", "Dosya adı (sonuna tarih eklenir)", required = false), uri, variable("level_var", "En yüksek ses düzeyini (0-100) şu değişkene yaz", required = false),
+            access = listOf(Access.MICROPHONE, Access.OVERLAY), hint = "Küçük bir ekran açılıp kapanır, kayıt arka planda sürer. Kayıt boyunca bildirim ve mikrofon işareti görünür. Dosyalar Müzik/mustafadroid klasöründedir. Android 10 ve sonrası gerekir.\nAndroid görüşme sırasında mikrofonu çoğu uygulamaya kapatır; \"Sesli komut\" kaynağı erişilebilirlik izniyle dener. \"Telefon hattı\" çoğu telefonda açılmaz. Görüşmeyi kaydedeceğini karşı tarafa söyle."),
         action("sound_level", "Ortam ses düzeyini ölç", media, variable(label = "Sonucu (0-100) şu değişkene yaz"), access = listOf(Access.MICROPHONE, Access.OVERLAY), hint = "Ses kaydedilmez, yalnız düzeyi ölçülür. Kısa süre bir ekran açılır."),
         action("photo_open_last", "Son fotoğrafı aç", media, access = listOf(Access.MEDIA, Access.OVERLAY)),
         action("wallpaper", "Duvar kâğıdını değiştir", media, Field("image", "Resim", FieldKind.IMAGE), Field("where", "Nerede", FieldKind.CHOICE, "both", listOf("both" to "İkisi de", "home" to "Ana ekran", "lock" to "Kilit ekranı"))),

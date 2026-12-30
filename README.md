@@ -3,7 +3,7 @@
 Android cihazlarda otomasyon uygulaması: "şu olursa, şu şartla, şunu yap".
 
 - **Dil:** Kotlin + Jetpack Compose
-- **Durum:** 0.12.0 derlendi; arayüzü emülatörde (Android 9) gezildi, telefonda henüz denenmedi. Telefonda denenen son sürüm: 0.3.0
+- **Durum:** 0.13.0 derlendi; kilit ekranı kaydırması emülatörde (Android 9) denendi, görüşme kaydı hiç denenmedi, telefonda henüz çalıştırılmadı. Telefonda denenen son sürüm: 0.3.0
 
 Yapılan her iş `kayitlar/` klasöründe tutulur: [günlük](kayitlar/GUNLUK.md), [kararlar](kayitlar/KARARLAR.md), [güvenlik](kayitlar/GUVENLIK.md), [incelemeler](kayitlar/INCELEMELER.md).
 

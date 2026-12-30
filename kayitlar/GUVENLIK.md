@@ -106,3 +106,10 @@ G-003 için SHA-256: `61c4a11e74ae8b812a066ab922297bcdf24d3cd44916dc87fc0d9791d0
 | G-053 | 2026-12-30 | Hazır makro doğrulama kodunu panoya koyuyor | orta | Kullanıcı ekler. Kod günlüğe yazılmaz, değişkeni silinir; ama panoda kalır ve ekrandaki uygulama okuyabilir |
 | G-054 | 2026-12-30 | "Telefonumu bul" gizli sözünü bilen telefonu çaldırabilir | düşük | Yalnız ses ve fener; konum gönderilmez. Açıklamada sözün değiştirilmesi isteniyor |
 | G-055 | 2026-12-30 | "Arayana kısa mesaj" SMS gönderir | düşük | Yalnız bildirimdeki mesaja dokununca; dakikada en çok 5 SMS sınırı geçerli |
+
+### 0.13.0 ile eklenenler
+
+| No | Tarih | Konu | Önem | Durum |
+|---|---|---|---|---|
+| G-056 | 2026-12-30 | Görüşme kaydı karşı tarafın rızası olmadan alınabilir | yüksek | Hazır makro başlarken ekranda hatırlatır, kayıt boyunca bildirim ve mikrofon işareti görünür. Kayıt telefonda kalır, gönderilmez. Mağazada yayınlanırsa Google Play kuralları yeniden okunmalı |
+| G-057 | 2026-12-30 | Kilit ekranında erişilebilirlik penceresi | düşük | Yalnız kullanan makro varken, yalnız kilitliyken ve kenardaki dar şeritte; ekran içeriği okunmaz |
