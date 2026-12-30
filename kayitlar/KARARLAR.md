@@ -76,3 +76,7 @@ Her karar: ne seçildi, neden, kim karar verdi. Değişen karar silinmez; yeni k
 - **Karar veren:** Mustafa ("saat yok, atla").
 - **Karar:** Kadran bilgisi, kadrana dokunma, saat panosu, adım/uyku/egzersiz olayları ve düşme algılama yapılmayacak. Saat kütüphaneleri indirilmeyecek.
 - **Sonuç:** İki hedef listedeki 303 özelliğin 298'i yazıldı, 5'i kapsam dışı; yazılacak özellik kalmadı. K-014'ün saat kısmı kapandı, çevrimdışı yazı okuma (OCR) kararı açık.
+
+## K-017 · ML Kit eklenmeyecek (2026-12-30)
+- **Karar veren:** Mustafa.
+- **Karar:** Çevrimdışı yazı okuma için ML Kit indirilmeyecek. Resimden ve ekrandan yazı okuma, isteyen için kendi yapay zekâ anahtarıyla internetten çalışmaya devam eder. K-014 kapandı.
