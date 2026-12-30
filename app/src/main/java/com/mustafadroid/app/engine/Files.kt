@@ -53,6 +53,8 @@ class Files(context: Context) {
         } ?: error("dosya açılamadı")
     }
 
+    fun uri(name: String): Uri { check(); return if (Build.VERSION.SDK_INT < 29) Uri.EMPTY else find(clean(name)) ?: error("dosya bulunamadı: $name") }
+
     fun delete(name: String) {
         check()
         if (Build.VERSION.SDK_INT < 29) return

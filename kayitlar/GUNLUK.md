@@ -139,3 +139,14 @@ Hepsi `C:\Users\Mustafa\mustafadroid-tools` altında; bilgisayardaki mevcut Node
 - **Kontroller:** 59/59 test, lint hatası yok; her parçanın kod karşılığı tarandı.
 - **Yapılmadı:** 0.6.0 cihazda çalıştırılmadı.
 - SHA-256 `f53c1fc22f91b4109f621b65606629a7c26aa7e8645a55a1659f71f88cfca4ae`. Drive'daki `mustafadroid.apk` bu sürümle değiştirildi.
+
+### Sürüm 0.7.0 (04:26'de tamamlandı)
+- **Sayılar:** 110 tetikleyici, 190 eylem, 85 kısıt.
+- **Dosya ve web:** klasör izleme, dosyayı açınca/paylaşınca, `mustafadroid://calistir/KOD` bağlantısı, ev ağından HTTP isteği ve yanıtı, bütün dosyalarda işlem, dosya yükleme, UDP, bağlantı denetimi.
+- **Sistem ayarları:** koyu tema, pil tasarrufu, konum, yazı boyutu, klavye, asistan, tanıtım kipi, herhangi bir gizli ayar; Wi-Fi, mobil veri, NFC, uçak modu ve benzeri anahtarlar.
+- **Bilgisayar yardımcısı:** Shizuku yerine kendi yardımcımız. İzinler ekranındaki tek `adb` komutu gizli izinleri verir ve yardımcıyı başlatır. Tuşa basma, ekran yoğunluğu, dil, uygulamayı devre dışı bırakma, veri silme, bildirim kapatma, yeniden başlatma bununla çalışır. Kütüphane indirilmedi.
+- **Pano:** kopyalama tetikleyicisi, panoyu okuma ve kısıtı.
+- **Yapılamayan:** Tam ekran kipi (ImmersiveMode); Android 11'den beri bu ayar kaldırıldı.
+- **Kontroller:** 62/62 test, lint hatası yok; her parçanın kod karşılığı tarandı. Yardımcının imza denetimi testle doğrulandı.
+- **Yapılmadı:** 0.7.0 cihazda çalıştırılmadı. Yardımcı, hızlı ayar anahtarları ve gizli ayarlar en çok telefona bağlı parçalar; önce bunlar denenmeli.
+- SHA-256 `1b9a5c6ecd3bae0f396e260f1dbf8722e00b40ada253fca34fa4586d1d76b460`. Drive'daki `mustafadroid.apk` bu sürümle değiştirildi.

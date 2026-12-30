@@ -180,7 +180,7 @@ class DeviceActions(private val context: Context) {
             "clear_notifications" -> watcher().clear(a["package"])
 
             "macro_state" -> Engine.changeState(a["macro"], a["state"])
-            else -> if (!manage.perform(a, setVar) && !phone.perform(a, event, setVar) && !screens.perform(a, fill, setVar)) error("bilinmeyen eylem")
+            else -> if (!manage.perform(a, setVar) && !phone.perform(a, event, setVar) && !screens.perform(a, fill, setVar) && !systems.perform(a, event, setVar)) error("bilinmeyen eylem")
         }
     }
 
@@ -188,6 +188,7 @@ class DeviceActions(private val context: Context) {
     private val manage = ManageActions(context, this)
     private val phone = PhoneActions(context, this)
     private val screens = ScreenActions(context, this)
+    private val systems = SystemActions(context, this)
 
     internal suspend fun weather(place: String): Weather =
         Weather.parse(http("GET", Weather.url(Place.parse(place) ?: error("yer anlaşılamadı")), ""))
@@ -221,7 +222,7 @@ class DeviceActions(private val context: Context) {
         if (bytes.size > 133) error("veri SMS'i en çok 133 bayt olabilir")
         sms(number, text) { sendDataMessage(it, null, port.toShort(), bytes, null, null) }
     }
-    internal fun copy(text: String) = context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("mustafadroid", text))
+    internal fun copy(text: String) { Engine.clip = text; context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("mustafadroid", text)) }
 
     private fun sendIntent(a: Item) {
         val i = Intent(a["action"].trim())

@@ -232,6 +232,24 @@ class Layers(private val context: Context) {
         } finally { withContext(NonCancellable) { hide("pick") } }
     }
 
+    /** Android panoyu yalnız öndeki pencereye gösterir; bu yüzden bir anlığına görünmez bir pencere öne gelir. */
+    suspend fun clipboard(): String {
+        val ready = CompletableDeferred<Unit>()
+        try {
+            withContext(Dispatchers.Main) {
+                val v = object : View(context) { override fun onWindowFocusChanged(on: Boolean) { if (on) ready.complete(Unit) } }
+                put("clip", v, params(1, 1, WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM, Gravity.TOP or Gravity.START), 3)
+            }
+            withTimeoutOrNull(1500) { ready.await() } ?: error("pano okunamadı")
+            return withContext(Dispatchers.Main) {
+                val clip = context.getSystemService(android.content.ClipboardManager::class.java).primaryClip
+                // Şifre yöneticileri kopyaladıkları metni gizli diye işaretler.
+                if (clip == null || clip.itemCount == 0 || clip.description.extras?.getBoolean("android.content.extra.IS_SENSITIVE") == true) ""
+                else clip.getItemAt(0).coerceToText(context).toString().take(100_000).also { Engine.clip = it }
+            }
+        } finally { withContext(NonCancellable) { hide("clip") } }
+    }
+
     // --- Kenar şeritleri ve çekmece ---
     /** Etkin makrolara göre şeritleri kurar. */
     fun update() = main.post {

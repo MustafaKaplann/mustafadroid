@@ -84,7 +84,7 @@ object Rules {
             "boot", "shake", "tile", "widget", "app_started", "recents", "ip", "assistant" -> true
             "power", "screen", "headset", "internet", "usb", "dream", "hotspot", "vpn", "nfc", "airplane", "battery_saver", "gps", "dark", "orientation",
             "ringer", "dnd", "music", "flip", "proximity", "package", "camera", "torch", "mic", "activity", "network_type", "signal", "sim", "roaming", "data", "usb_tether",
-            "auto_rotate", "sync", "keyboard", "drawer", "overlay_text" -> t["state"] == d("state")
+            "auto_rotate", "sync", "keyboard", "drawer", "overlay_text", "helper" -> t["state"] == d("state")
             "call" -> t["state"] == d("state") && (t["from"].isBlank() || sameSender(t["from"], d("call_number")) || d("call_name").contains(t["from"].trim(), ignoreCase = true))
             // Yalnız o tetikleyici için hesaplanan olaylar.
             "sleep", "weather" -> t.id == d("item_id")
@@ -111,6 +111,13 @@ object Rules {
             "volume_long" -> t["key"] == d("key")
             "swipe" -> t["edge"] == d("edge") && t["part"] == d("part")
             "scene" -> t["name"].trim() == d("name") && t["what"] == d("what") && (t["what"] != "button" || t["text"].isBlank() || t["text"].trim() == d("button").trim())
+            "file_changed" -> t["folder"] == d("folder") && (t["what"] == "any" || t["what"] == d("what")) && d("file_name").contains(t["contains"].trim(), ignoreCase = true)
+            "file_opened", "share_file" -> d("file_name").contains(t["contains"].trim(), ignoreCase = true)
+            "link_opened" -> t["code"].isNotBlank() && t["code"].trim() == d("code")
+            // Yol ve anahtar sunucuda denetlenir; yalnız eşleşen tetikleyicilerin kimliği gelir.
+            "http_request" -> t.id in d("item_ids").split(',')
+            "clipboard" -> d("clip_text").contains(t["contains"].trim(), ignoreCase = true)
+            "logcat" -> t["contains"] == d("contains")
             "overlay_click" -> t["what"] == d("what") && t["how"] == d("how")
             "share_text" -> d("shared_text").contains(t["contains"], ignoreCase = true)
             "macro_finished" -> t["macro"] == d("macro_id")
@@ -207,6 +214,7 @@ object Rules {
             "sensor" -> level(c, s.fact("sensor:${c["sensor"]}"))
             "brightness" -> level(c, s.fact("brightness"))
             "data_used" -> level(c, s.fact("data_used:${c["period"]}"))
+            "clipboard" -> s.fact("clipboard")?.contains(c["contains"].trim(), ignoreCase = true) ?: false
             "scene" -> s.fact("scene:${c["name"].trim()}") == c["state"]
             "floating" -> s.fact("floating:${c["text"]}") == c["state"]
             "app_installed" -> s.fact("app_installed:${c["package"]}") == c["state"]
@@ -215,7 +223,7 @@ object Rules {
             "system_setting" -> s.fact("setting:${c["table"]}:${c["key"].trim()}")?.let { Runner.compare(it, c["op"], c["value"]) } ?: false
             "ip" -> s.fact("ip")?.let { it.startsWith(c["address"].trim()) == (c["state"] != "off") } ?: false
             "ringing", "speakerphone", "launcher", "camera", "mic", "torch", "speaking", "proximity", "flip", "usb", "network_type", "signal", "roaming", "roaming_allowed", "data", "usb_tether",
-            "hotspot", "location_mode", "drawer", "overlay_text", "tile", "mobile", "vpn", "nfc", "keyboard", "auto_rotate", "sync",
+            "hotspot", "location_mode", "drawer", "overlay_text", "tile", "ambient", "adb", "helper", "mobile", "vpn", "nfc", "keyboard", "auto_rotate", "sync",
             "internet", "airplane", "gps", "headphones", "battery_saver", "locked", "dark", "orientation", "ringer", "dnd", "music", "in_call" ->
                 s.fact(c.type) == c["state"]
             else -> false // Bilinmeyen kısıt makroyu serbest bırakmamalı

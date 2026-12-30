@@ -2,10 +2,10 @@ package com.mustafadroid.app.core
 
 enum class Kind(val title: String) { TRIGGER("Tetikleyiciler"), ACTION("Eylemler"), CONSTRAINT("Kısıtlar"), /** Yalnız "Kendi ekranımı göster" içinde kullanılır. */ ELEMENT("Ekran öğeleri") }
 
-enum class FieldKind { TEXT, NUMBER, TIME, DAYS, CHOICE, APP, MACRO, DATE, PLACE, ITEMS, TRIGGER_TYPE, CELL, SOUND, IMAGE, SHORTCUT }
+enum class FieldKind { TEXT, NUMBER, TIME, DAYS, CHOICE, APP, MACRO, DATE, PLACE, ITEMS, TRIGGER_TYPE, CELL, SOUND, IMAGE, SHORTCUT, FOLDER }
 
 /** Bir özelliğin çalışması için kullanıcının vermesi gereken erişim. */
-enum class Access { NOTIFICATION_LISTENER, USAGE, WRITE_SETTINGS, OVERLAY, DND, BLUETOOTH, PHONE_STATE, CALL, ANSWER, LOCATION, SMS_RECEIVE, SMS_SEND, ACCESSIBILITY, CALENDAR, CONTACTS, CALL_LOG, SMS_READ, MEDIA, CAMERA, MICROPHONE, ACTIVITY, BEACON }
+enum class Access { NOTIFICATION_LISTENER, USAGE, WRITE_SETTINGS, OVERLAY, DND, BLUETOOTH, PHONE_STATE, CALL, ANSWER, LOCATION, SMS_RECEIVE, SMS_SEND, ACCESSIBILITY, CALENDAR, CONTACTS, CALL_LOG, SMS_READ, MEDIA, CAMERA, MICROPHONE, ACTIVITY, BEACON, ALL_FILES, SECURE, LOGS, DUMP, HELPER }
 
 data class Field(
     val key: String,
@@ -315,7 +315,7 @@ object Catalog {
             state("on" to "Bu uygulama açık", "off" to "Bu uygulama açık değil"), access = Access.USAGE),
         constraint("variable", "Değişken", "Uygulama ve değişken", variable("name", "Değişken adı"),
             Field("op", "Karşılaştırma", FieldKind.CHOICE, "=", compareOps), text("value", "Değer", required = false)),
-    ) + flowTriggers() + flowActions() + flowConstraints() + deviceTriggers() + deviceActions() + deviceConstraints() + screenTriggers() + screenActions() + screenConstraints() + elements()
+    ) + flowTriggers() + flowActions() + flowConstraints() + deviceTriggers() + deviceActions() + deviceConstraints() + screenTriggers() + screenActions() + screenConstraints() + elements() + systemTriggers() + systemActions() + systemConstraints()
 
     /** Yürütücünün kendisinin yorumladığı, tek başına denenemeyen eylemler. */
     val flow = setOf("wait", "if", "elseif", "else", "endif", "loop", "while", "endloop", "break", "continue", "stop",
@@ -343,6 +343,7 @@ object Catalog {
         for (f in def.fields) {
             val v = params[f.key].orEmpty().trim()
             if (v.isEmpty()) { if (f.required) return "${f.label} boş olamaz"; continue }
+            if (def.type == "http_request" && f.key == "key" && v.length < 8) return "Gizli anahtar en az 8 karakter olmalı"
             // Eylem sayıları çalışırken dolan bir değer de olabilir, ör. {v=seviye}.
             if (def.kind in setOf(Kind.ACTION, Kind.ELEMENT) && f.kind == FieldKind.NUMBER && MagicText.isUsedIn(v)) continue
             when (f.kind) {

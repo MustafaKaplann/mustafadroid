@@ -29,10 +29,12 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.Telephony
 import android.view.KeyEvent
 import androidx.core.content.IntentCompat
+import androidx.core.net.toUri
 import com.mustafadroid.app.core.*
 import kotlinx.coroutines.*
 import java.util.concurrent.ConcurrentHashMap
@@ -233,6 +235,53 @@ class Watchers(private val context: Context, private val scope: CoroutineScope) 
 
     private fun stopScan() { if (scanning) runCatching { scanner()?.stopScan(scan) }; scanning = false }
 
+    // --- Klasörler ---
+    private val folders = ConcurrentHashMap<String, Map<String, String>>()
+    private fun folders() {
+        val used = Engine.items("file_changed").map { it["folder"] }.filter { it.isNotBlank() }.toSet()
+        folders.keys.retainAll(used)
+        for (f in used) {
+            val tree = f.toUri()
+            val ids = HashMap<String, String>()
+            val now = HashMap<String, String>()
+            val list = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+            // İzin kalkmış ya da klasör silinmişse eldeki liste korunur; yoksa her dosya silinmiş görünürdü.
+            val c = runCatching { resolver.query(list, arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_LAST_MODIFIED, DocumentsContract.Document.COLUMN_SIZE), null, null, null) }.getOrNull() ?: continue
+            c.use { while (it.moveToNext()) {
+                val name = it.getString(1) ?: continue
+                // Henüz inmekte olan dosyalar sayılmaz.
+                if (name.startsWith(".") || partial.any { p -> name.endsWith(p, ignoreCase = true) }) continue
+                ids[name] = it.getString(0); now[name] = "${it.getLong(2)}:${it.getLong(3)}"
+            } }
+            val old = folders.put(f, now) ?: continue
+            fileChanges(old, now).take(50).forEach { (name, what) ->
+                val uri = ids[name]?.let { DocumentsContract.buildDocumentUriUsingTree(tree, it).toString() }.orEmpty()
+                Engine.fire(Event("file_changed", mapOf("folder" to f, "what" to what, "file_name" to name, "file_uri" to uri)))
+            }
+        }
+    }
+
+    // --- Sistem günlüğü ---
+    private var logProcess: Process? = null
+    private val logPid = Regex("""\(\s*(\d+)\)""")
+    private val logcat = Toggle({
+        val p = ProcessBuilder("logcat", "-v", "brief", "-T", "1").redirectErrorStream(true).start()
+        logProcess = p
+        scope.launch(Dispatchers.IO) {
+            val last = HashMap<String, Long>()
+            runCatching { p.inputStream.bufferedReader().forEachLine { line ->
+                // Kendi satırlarımız sayılsaydı makro kendini tetiklerdi.
+                if (logPid.find(line)?.groupValues?.get(1) == "${android.os.Process.myPid()}") return@forEachLine
+                val now = SystemClock.elapsedRealtime()
+                Engine.items("logcat").map { it["contains"] }.toSet().forEach { want ->
+                    if (want.isNotBlank() && line.contains(want.trim(), ignoreCase = true) && now - (last[want] ?: -1000) >= 1000) { last[want] = now; Engine.fire(Event("logcat", mapOf("contains" to want, "log_line" to line.take(2000)))) }
+                }
+            } }
+        }
+    }, { logProcess?.destroy(); logProcess = null })
+
+    private val http = HttpServer(scope)
+
     // --- Yoklama ---
     private fun state(type: String, value: String) { val old = known.put(type, value); if (old != null && old != value) Engine.fire(Event(type, mapOf("state" to value))) }
 
@@ -280,6 +329,8 @@ class Watchers(private val context: Context, private val scope: CoroutineScope) 
                 pollAll()
                 if (Engine.uses("activity")) activity()
                 beacons(if (Accesses.granted(context, Access.BEACON)) Engine.items("beacon").map { it["name"].trim() }.filter { it.isNotEmpty() }.toSet() else emptySet())
+                folders()
+                if (Engine.uses("helper", "quick_switch") || HelperClient.live) { HelperClient.check(); state("helper", if (HelperClient.live) "on" else "off") }
                 weather()
             }.onFailure { if (it is CancellationException) throw it; Engine.store.addLog("Hata, izleme: ${it.message}") }
             delay(20_000)
@@ -294,6 +345,8 @@ class Watchers(private val context: Context, private val scope: CoroutineScope) 
         videos.toggle.set(media && Engine.items("photo").any { it["kind"] == "video" })
         mic.set(want("mic"))
         main.post { button.set(!closed && want("media_button")); track.set(!closed && want("track", Access.NOTIFICATION_LISTENER)) }
+        logcat.set(want("logcat", Access.LOGS))
+        http.update(if (closed) emptySet() else Engine.items("http_request").filter { it["key"].isNotBlank() }.mapNotNull { it["port"].trim().toIntOrNull() }.toSet())
         stepper.set(want("activity", Access.ACTIVITY))
         moving.set(want("activity", Access.ACTIVITY) && Engine.items("activity").any { it["state"] == "vehicle" } && Accesses.foregroundLocation(context))
     }
@@ -302,10 +355,11 @@ class Watchers(private val context: Context, private val scope: CoroutineScope) 
     @Synchronized fun close() {
         closed = true
         loop.cancel()
-        listOf(sms.toggle, photos.toggle, videos.toggle, mic, stepper, moving).forEach { it.set(false) }
+        listOf(sms.toggle, photos.toggle, videos.toggle, mic, stepper, moving, logcat).forEach { it.set(false) }
+        http.update(emptySet())
         main.post { button.set(false); track.set(false) }
         stopScan()
     }
 
-    private companion object { val simple = listOf("network_type", "signal", "sim", "roaming", "data", "usb_tether", "auto_rotate", "sync") }
+    private companion object { val partial = listOf(".crdownload", ".part", ".partial", ".tmp", ".download"); val simple = listOf("network_type", "signal", "sim", "roaming", "data", "usb_tether", "auto_rotate", "sync") }
 }

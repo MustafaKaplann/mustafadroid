@@ -234,7 +234,7 @@ private fun FieldInput(f: Field, value: String, apps: Map<String, String>, macro
         FieldKind.APP -> PickInput(f, value, "Uygulama seç", apps.toList().sortedBy { it.second.lowercase() }, onChange)
         FieldKind.PLACE -> PlaceInput(f, value, onChange)
         FieldKind.CELL -> CellInput(f, value, onChange)
-        FieldKind.SOUND, FieldKind.IMAGE, FieldKind.SHORTCUT -> FileInput(f, value, onChange)
+        FieldKind.SOUND, FieldKind.IMAGE, FieldKind.SHORTCUT, FieldKind.FOLDER -> FileInput(f, value, onChange)
         FieldKind.ITEMS -> ItemsInput(f, value, apps, macros, onChange)
         FieldKind.TRIGGER_TYPE -> PickInput(f, value, "Tetikleyici seç", Catalog.all.filter { it.kind == Kind.TRIGGER }.map { it.type to it.title }, onChange)
         FieldKind.MACRO -> PickInput(f, value, "Makro seç", macros.map { it.id to it.name }, onChange)
@@ -305,6 +305,10 @@ private fun FileInput(f: Field, value: String, onChange: (String) -> Unit) {
         if (uri != null) runCatching { c.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             .onSuccess { onChange(uri.toString()) }.onFailure { status = "Bu resme kalıcı erişilemiyor, başka birini seç." }
     }
+    val folder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) runCatching { c.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            .onSuccess { onChange(uri.toString()) }.onFailure { status = "Bu klasöre kalıcı erişilemiyor, başka birini seç." }
+    }
     val other = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val data = r.data ?: return@rememberLauncherForActivityResult
         @Suppress("DEPRECATION") val picked = if (f.kind == FieldKind.SOUND) IntentCompat.getParcelableExtra(data, RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::class.java)?.toString()
@@ -317,6 +321,7 @@ private fun FileInput(f: Field, value: String, onChange: (String) -> Unit) {
             runCatching {
                 when (f.kind) {
                     FieldKind.IMAGE -> image.launch(arrayOf("image/*"))
+                    FieldKind.FOLDER -> folder.launch(null)
                     FieldKind.SOUND -> other.launch(Intent(RingtoneManager.ACTION_RINGTONE_PICKER).putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALL).putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false))
                     else -> other.launch(Intent(Intent.ACTION_PICK_ACTIVITY).putExtra(Intent.EXTRA_INTENT, Intent(Intent.ACTION_CREATE_SHORTCUT)))
                 }

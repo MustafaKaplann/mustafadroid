@@ -177,14 +177,14 @@ class CoreTest {
             val up = t["op"] != "below"
             val level = t["level"].toLongOrNull() ?: 0
             val e = Event(d.type, t.params + mapOf("app_package" to "x", "bt_name" to "x", "var_name" to "x", "not_text" to "x", "sms_from" to "x", "sms_text" to "x",
-                "intent_action" to "x", "shared_text" to "x", "macro_id" to "x", "group_id" to t.id, "item_id" to t.id, "mode" to "x", "sms_to" to "x", "sms_port" to "x", "call_name" to "x", "setting_value" to "x", "clicked_text" to "x", "button" to "x", "previous" to "$level", "level" to if (d.type == "stopwatch") "$level" else "${if (up) level + 1 else level - 1}"))
+                "intent_action" to "x", "shared_text" to "x", "macro_id" to "x", "group_id" to t.id, "item_id" to t.id, "mode" to "x", "sms_to" to "x", "sms_port" to "x", "call_name" to "x", "setting_value" to "x", "clicked_text" to "x", "button" to "x", "file_name" to "x", "clip_text" to "x", "item_ids" to t.id, "previous" to "$level", "level" to if (d.type == "stopwatch") "$level" else "${if (up) level + 1 else level - 1}"))
             assertTrue(d.type, Rules.matches(t, e))
         }
         for (d in Catalog.all.filter { it.kind == Kind.CONSTRAINT }) {
             val c = sample(d)
             val s = DeviceState(LocalDateTime.of(2026, 1, 5, 12, 0), 50, charging = true, screenOn = true, vars = mapOf("x" to "x"), event = Event("time", mapOf("trigger_type" to "x")), fill = { "x" }, fact = {
                 when (it.substringBefore(':')) {
-                    "foreground_app", "ssid", "screen_text", "mode", "ip", "setting" -> "x"; "sensor", "brightness", "data_used" -> "99999"; "notifications", "calendar" -> "x\tx"; "location" -> "41.0,29.0"; "since_run" -> null
+                    "foreground_app", "ssid", "screen_text", "mode", "ip", "setting", "clipboard" -> "x"; "sensor", "brightness", "data_used" -> "99999"; "notifications", "calendar" -> "x\tx"; "location" -> "41.0,29.0"; "since_run" -> null
                     "battery_temp", "volume", "uptime", "stopwatch" -> "99"; else -> c["state"]
                 }
             })
@@ -315,6 +315,38 @@ class CoreTest {
         fun m(text: String, what: String, e: String, button: String) = Rules.matches(item("scene", "name" to "Kumanda", "what" to what, "text" to text), Event("scene", mapOf("name" to "Kumanda", "what" to e, "button" to button)))
         assertTrue(m("", "button", "button", "Aç")); assertTrue(m("Aç", "button", "button", "Aç")); assertFalse(m("Kapat", "button", "button", "Aç")); assertFalse(m("", "on", "off", "")); assertTrue(m("Aç", "off", "off", ""))
         assertNotNull(Catalog.validate(Catalog.find(Kind.ACTION, "scene_show")!!, mapOf("name" to "a", "mode" to "window", "wait" to "no", "items" to Nested.encode(listOf(item("toast", "text" to "x"))))))
+    }
+    @Test fun helperAcceptsOnlySignedCommands() {
+        val key = Helper.newKey(); val seen = java.util.Collections.synchronizedList(ArrayList<String>())
+        val socket = Helper.loopback(0); val port = socket.localPort
+        Thread { Helper.serve(socket, key) { c, s -> seen += "$c/$s"; if (c == "bozuk") error("olmadı") else Helper.Reply(0, "çıktı: $c") } }.apply { isDaemon = true }.start()
+        socket.use {
+            assertEquals("çıktı: günaydın", Helper.call(key, "günaydın", 7, port).text)
+            Helper.call(key, "bozuk", 7, port).let { r -> assertEquals(1, r.code); assertEquals("olmadı", r.text) }
+            assertThrows(IllegalStateException::class.java) { Helper.call(Helper.newKey(), "gizli", 7, port) }
+            assertEquals(listOf("günaydın/7", "bozuk/7"), seen.toList())
+        }
+        assertThrows(IllegalStateException::class.java) { Helper.call(key, "x", 1, port) }
+        // Anahtarı bilmeyen sahte bir yardımcının yanıtı kabul edilmez.
+        val fake = Helper.loopback(0)
+        Thread { Helper.serve(fake, Helper.newKey()) { _, _ -> Helper.Reply(0, "sahte") } }.apply { isDaemon = true }.start()
+        fake.use { f -> assertThrows(IllegalStateException::class.java) { Helper.call(key, "x", 1, f.localPort) } }
+        assertEquals("com.a.b", Helper.pkg(" com.a.b ")); for (p in listOf("a", "com.a; reboot", "com.a\nls", "com.\$(x)")) assertThrows(IllegalStateException::class.java) { Helper.pkg(p) }
+    }
+    @Test fun httpRequestIsParsed() {
+        fun read(s: String) = HttpRequest.read(s.toByteArray().inputStream())
+        val r = read("POST /i%C5%9F%C4%B1k?key=abc&oda=mutfak+1 HTTP/1.1\r\nX-Key: k\r\nContent-Length: 4\r\n\r\nçay")!!
+        assertEquals("POST", r.method); assertTrue(HttpRequest.samePath("Işık", r.path) || HttpRequest.samePath("ışık", r.path)); assertEquals("mutfak 1", r.query["oda"]); assertEquals("k", r.headers["x-key"]); assertEquals("çay", r.body)
+        for (bad in listOf("", "GET", "GET / HTTP/1.1\r\nContent-Length: -5\r\n\r\n", "GET / HTTP/1.1\r\nContent-Length: 9999999\r\n\r\n", "GET / HTTP/1.1\r\nContent-Length: 10\r\n\r\nkısa", "x".repeat(9000))) assertNull(read(bad))
+        assertTrue(HttpRequest.sameKey("abc", "abc")); assertFalse(HttpRequest.sameKey("", "")); assertFalse(HttpRequest.sameKey("abc", "abd"))
+        fun local(a: String) = HttpRequest.isLocal(java.net.InetAddress.getByName(a))
+        assertTrue(local("192.168.1.5")); assertTrue(local("10.0.0.1")); assertTrue(local("fd00::1")); assertFalse(local("8.8.8.8")); assertFalse(local("2001:4860::1"))
+        val def = Catalog.find(Kind.TRIGGER, "http_request")!!; val ok = mapOf("path" to "a", "key" to "12345678", "port" to "8765")
+        assertNull(Catalog.validate(def, ok)); assertNotNull(Catalog.validate(def, ok + ("key" to "123")))
+    }
+    @Test fun folderChangesAndSwitchStates() {
+        assertEquals(setOf("c" to "added", "b" to "changed", "a" to "removed"), fileChanges(mapOf("a" to "1", "b" to "1", "d" to "1"), mapOf("b" to "2", "c" to "1", "d" to "1")).toSet())
+        assertEquals("off", switchState("Wi-Fi, Kapalı., Düğme")); assertEquals("on", switchState("Wi-Fi, Açık")); assertEquals("off", switchState("Bluetooth, Off")); assertEquals("on", switchState("Mobile data, On")); assertNull(switchState("Konum"))
     }
     @Test fun sunTimesForIstanbul() {
         val zone = java.time.ZoneId.of("Europe/Istanbul"); val ist = Place(41.0082, 28.9784)

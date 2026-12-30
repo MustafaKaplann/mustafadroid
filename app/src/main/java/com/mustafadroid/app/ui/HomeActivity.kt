@@ -35,6 +35,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mustafadroid.app.R
 import com.mustafadroid.app.core.*
 import com.mustafadroid.app.engine.Accesses
+import com.mustafadroid.app.engine.HelperClient
 import com.mustafadroid.app.engine.Engine
 import com.mustafadroid.app.engine.RunActivity
 import kotlinx.coroutines.Dispatchers
@@ -335,6 +336,7 @@ private fun AccessScreen() {
     var refresh by remember { mutableIntStateOf(0) }
     val tick = resumeCount() + refresh
     val request = rememberAccessRequest { refresh++ }
+    LaunchedEffect(Unit) { if (HelperClient.check()) refresh++ }
     val needed = remember(macros) { macros.filter { it.enabled }.flatMap { Catalog.accesses(it) }.toSet() }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         refresh++

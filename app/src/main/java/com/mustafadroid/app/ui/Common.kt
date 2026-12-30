@@ -1,5 +1,11 @@
 package com.mustafadroid.app.ui
 
+import kotlinx.coroutines.launch
+import com.mustafadroid.app.engine.HelperClient
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -75,10 +81,43 @@ fun rememberAccessRequest(onResult: () -> Unit): (Access) -> Unit {
         onResult()
         asked?.takeUnless { ok }?.let { c.open(Accesses.settings(c, it)) }
     }
+    var computer by remember { mutableStateOf(false) }
+    if (computer) ComputerDialog { computer = false; onResult() }
     return { a ->
         val permissions = Accesses.runtime(c, a)
-        if (permissions.isEmpty()) c.open(Accesses.settings(c, a)) else { asked = a; launcher.launch(permissions.toTypedArray()) }
+        if (a in Accesses.computer) computer = true else if (permissions.isEmpty()) c.open(Accesses.settings(c, a)) else { asked = a; launcher.launch(permissions.toTypedArray()) }
     }
+}
+
+/** Bilgisayardan tek komutla verilen izinler ve yardımcının başlatılması. */
+@Composable
+private fun ComputerDialog(onDismiss: () -> Unit) {
+    val c = LocalContext.current
+    val command = remember { HelperClient.prepare(c) }
+    var status by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Bilgisayardan kur") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
+                if (command.isEmpty()) Text("Android 11 ve sonrası gerekir.") else {
+                    Text("1. Telefonda Geliştirici seçenekleri > USB hata ayıklama'yı aç.\n2. Telefonu USB ile bilgisayara bağla, çıkan soruya izin ver.\n3. Bilgisayarda şu komutu çalıştır:")
+                    SelectionContainer { Text(command, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace) }
+                    Text("Bu komut gizli ayar, sistem günlüğü ve tanıtım kipi izinlerini verir ve yardımcıyı başlatır. İzinler kalıcıdır. Yardımcı telefon yeniden başlayınca kapanır; o zaman komutu yeniden çalıştırırsın.")
+                    Text("Komutun sonundaki anahtar yalnız sana aittir, kimseyle paylaşma.", style = MaterialTheme.typography.bodySmall)
+                    if (status.isNotEmpty()) Text(status, color = MaterialTheme.colorScheme.primary)
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { scope.launch { status = if (HelperClient.check()) "Yardımcı çalışıyor." else "Yardımcıya ulaşılamadı." } }, enabled = command.isNotEmpty()) { Text("Denetle") } },
+        dismissButton = {
+            Row {
+                TextButton(onClick = { c.open(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, command), null)) }, enabled = command.isNotEmpty()) { Text("Gönder") }
+                TextButton(onDismiss) { Text("Kapat") }
+            }
+        },
+    )
 }
 
 /** Kurulu uygulamalar: paket adı → görünen ad. */

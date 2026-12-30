@@ -9,6 +9,7 @@ import android.graphics.Rect
 import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.Display
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
@@ -16,7 +17,9 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import com.mustafadroid.app.core.Event
 import com.mustafadroid.app.core.Lists
+import com.mustafadroid.app.core.switchState
 import kotlinx.coroutines.*
+import java.util.Locale
 
 /**
  * Ekranı okuma ve ekrana dokunma. Ekran içeriği yalnız bunu kullanan makro çalışırken okunur;
@@ -45,8 +48,8 @@ class UiService : AccessibilityService() {
         var types = 0
         if (Engine.uses("screen_text")) types = types or AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
         if (Engine.uses("screen_text", "recents")) types = types or AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
-        if (Engine.uses("ui_click")) types = types or AccessibilityEvent.TYPE_VIEW_CLICKED
-        if (Engine.uses("toast")) types = types or AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED
+        if (Engine.uses("ui_click", "clipboard")) types = types or AccessibilityEvent.TYPE_VIEW_CLICKED
+        if (Engine.uses("toast", "clipboard")) types = types or AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED
         if (Engine.uses("keyboard")) { types = types or AccessibilityEvent.TYPE_WINDOWS_CHANGED; if (keyboard == null) keyboard = keyboardVisible() } else keyboard = null
         info.eventTypes = types
         val base = AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
@@ -59,11 +62,13 @@ class UiService : AccessibilityService() {
         fun words() = event?.text.orEmpty().joinToString(" ").ifBlank { event?.contentDescription?.toString().orEmpty() }.trim()
         when (event?.eventType) {
             AccessibilityEvent.TYPE_VIEW_CLICKED -> {
+                if (Engine.uses("clipboard") && words().trim().lowercase(Locale.forLanguageTag("tr")) in copyWords) Engine.copied()
                 if (!event.isPassword) Engine.fire(Event("ui_click", mapOf("app_package" to app, "app_name" to Engine.appName(app), "clicked_text" to words())))
                 return
             }
             AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED -> {
                 // Bildirimler de bu türle gelir; onlar için ayrı tetikleyici var.
+                if (event.className?.contains("Toast") == true && app != packageName && Engine.uses("clipboard") && copyToast.containsMatchIn(words())) Engine.copied()
                 if (event.className?.contains("Toast") == true && app != packageName) Engine.fire(Event("toast", mapOf("app_package" to app, "app_name" to Engine.appName(app), "toast_text" to words())))
                 return
             }
@@ -244,7 +249,48 @@ class UiService : AccessibilityService() {
         if (!performGlobalAction(action)) error("sistem tuşu çalışmadı")
     }
 
+    private fun words(n: AccessibilityNodeInfo) = listOfNotNull(n.text, n.contentDescription, if (Build.VERSION.SDK_INT >= 30) n.stateDescription else null).joinToString(", ")
+
+    @Suppress("DEPRECATION") private val AccessibilityNodeInfo.on get() = isChecked // Yerine geleni yalnız Android 16 tanıyor.
+
+    /** Hızlı ayar panelindeki kutucuğu istenen duruma getirir. */
+    suspend fun quickSwitch(names: List<String>, state: String) {
+        press("quick")
+        try {
+            delay(1200)
+            for (page in 0..2) {
+                var tile: AccessibilityNodeInfo? = null
+                walk { n -> if (n.isClickable && names.any { words(n).startsWith(it, ignoreCase = true) }) tile = n; tile != null }
+                val t = tile
+                if (t == null) { if (page < 2) { swipe("left"); delay(700) }; continue }
+                val now = (if (t.isCheckable) (if (t.on) "on" else "off") else null) ?: switchState(words(t)) ?: error("kutucuğun açık mı kapalı mı olduğu anlaşılamadı")
+                if (now != state) { if (!t.performAction(AccessibilityNodeInfo.ACTION_CLICK)) error("kutucuğa dokunulamadı"); delay(700) }
+                return
+            }
+            error("hızlı ayarlarda bulunamadı: ${names.first()}")
+        } finally { if (Build.VERSION.SDK_INT >= 31) performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE) else repeat(2) { performGlobalAction(GLOBAL_ACTION_BACK); SystemClock.sleep(250) } }
+    }
+
+    /** Ayar ekranında adı verilen satırın anahtarını istenen duruma getirir. */
+    suspend fun flip(names: List<String>, state: String) {
+        var row: AccessibilityNodeInfo? = null
+        walk { n -> if (names.any { label(n).contains(it, ignoreCase = true) }) row = n; row != null }
+        fun toggle(n: AccessibilityNodeInfo): AccessibilityNodeInfo? = if (n.isCheckable) n else (0 until n.childCount).firstNotNullOfOrNull { i -> n.getChild(i)?.let(::toggle) }
+        var at = row ?: error("ayar bulunamadı: ${names.first()}")
+        var found = toggle(at)
+        // Anahtar yazının kardeşidir; listenin tamamına çıkılırsa başka satırın anahtarı bulunabilir.
+        repeat(3) { if (found == null) at.parent?.takeIf { it.collectionInfo == null }?.let { at = it; found = toggle(it) } }
+        val s = found ?: error("anahtar bulunamadı: ${names.first()}")
+        if (s.on == (state == "on")) return
+        var target: AccessibilityNodeInfo? = s
+        while (target != null && !target.isClickable) target = target.parent
+        if (!s.isEnabled || target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) != true) error("anahtar şu an değiştirilemiyor")
+        delay(800)
+    }
+
     companion object {
+        private val copyWords = setOf("kopyala", "copy", "kes", "cut", "bağlantıyı kopyala", "metni kopyala", "copy link", "copy text", "mesajı kopyala")
+        private val copyToast = Regex("kopyaland|copied", RegexOption.IGNORE_CASE)
         @Volatile var live: UiService? = null
             private set
     }

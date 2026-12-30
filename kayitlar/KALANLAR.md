@@ -1,30 +1,22 @@
 # Kalan özellikler
 
-MacroDroid 6.3.6 envanterinde karşılığı işaretlenmemiş satırların gruplanmış hâli (2026-12-30, 0.6.0 sonrası). Adlar APK'daki sınıf adlarıdır; bazıları aynı özelliğin birden çok parçasıdır. Gruplama sınıf adına bakılarak yapıldı, her biri tek tek denenmedi.
+MacroDroid 6.3.6 envanterinde karşılığı işaretlenmemiş satırların gruplanmış hâli (2026-12-30, 0.7.0 sonrası). Adlar APK'daki sınıf adlarıdır; bazıları aynı özelliğin birden çok parçasıdır. Gruplama sınıf adına bakılarak yapıldı, her biri tek tek denenmedi.
 
 | Grup | Tetikleyici | Eylem | Kısıt | Toplam |
 |---|---|---|---|---|
 | Ekranı okuma ve kullanma | 0 | 4 | 0 | 4 |
-| Dosya, web ve bağlantı | 5 | 6 | 0 | 11 |
 | Yapay zekâ, çeviri ve betik | 1 | 13 | 0 | 14 |
-| Bilgisayardan bir kez izin veya Shizuku isteyenler | 4 | 33 | 4 | 41 |
+| Bilgisayardan bir kez izin veya Shizuku isteyenler | 0 | 1 | 0 | 1 |
 | Ek cihaz, başka uygulama veya sunucu isteyenler | 15 | 12 | 6 | 33 |
 | Eklenmesi uygun olmayanlar | 2 | 5 | 2 | 9 |
 | Karşılığı zaten olanlar veya iç sınıflar | 3 | 11 | 0 | 14 |
-| **Toplam** | 30 | 84 | 12 | 126 |
+| **Toplam** | 21 | 46 | 8 | 75 |
 
 ## Ekranı okuma ve kullanma
 
 Telefonda yapılabilir.
 
 - **Eylem:** CheckTextInScreenshot, ReadScreenshotContents, OCR, ReadQRCode
-
-## Dosya, web ve bağlantı
-
-Telefonda yapılabilir.
-
-- **Tetikleyici:** FileChanged, FileOpened, ShareFile, LinkOpened, HttpServer
-- **Eylem:** FileOperationAllFiles, OpenFile, UploadPhoto, UDPCommand, HttpServerResponse, ConnectivityCheck
 
 ## Yapay zekâ, çeviri ve betik
 
@@ -37,9 +29,7 @@ Bir yapay zekâ servisi veya büyük ek kütüphane ister; ücret ve gizlilik ka
 
 Android normal uygulamaya kapatmış. USB ile bilgisayardan verilen izinle (ADB) ya da Shizuku uygulamasıyla denenebilir; her biri telefonda ayrıca sınanmalı.
 
-- **Tetikleyici:** ClipboardChange, Logcat, SystemLog, ShizukuStopped
-- **Eylem:** AccessibilityService, AmbientDisplay, BatterySaver, DarkTheme, DayDream, DemoMode, DisplayDensity, FontScale, InvertColours, ImmersiveMode, HeadsUpNotifications, SecureSettings, SystemSetting, SetGPS, SetLocationMode, SetWifi, SetData, SetNFC, SetAirplaneMode, SetHotspot, USBTethering, BluetoothTethering, SetKeyboard, ChangeKeyboard, SetLanguage, SetDigitalAssistant, ConfigureAppNotifications, InputKeyEvent, UpdateClipboard, ShellScript, DisableApp, ClearAppData, Reboot
-- **Kısıt:** AmbientDisplayState, Clipboard, ShizukuState, IsAdbHacked
+- **Eylem:** ImmersiveMode
 
 ## Ek cihaz, başka uygulama veya sunucu isteyenler
 

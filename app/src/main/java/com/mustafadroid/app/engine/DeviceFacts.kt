@@ -13,6 +13,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.hardware.display.DisplayManager
 import android.hardware.usb.UsbManager
 import android.location.LocationManager
 import android.media.AudioDeviceInfo
@@ -25,6 +26,7 @@ import android.os.BatteryManager
 import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
+import android.view.Display
 import android.view.accessibility.AccessibilityManager
 import androidx.core.location.LocationManagerCompat
 import com.mustafadroid.app.core.Access
@@ -85,6 +87,9 @@ class DeviceFacts(private val context: Context, scope: CoroutineScope) {
             if (!LocationManagerCompat.isLocationEnabled(lm)) "off" else if (gps && net) "high" else if (net) "battery" else "device"
         }
         "network_type", "signal", "sim", "roaming", "roaming_allowed", "data", "ip", "usb_tether", "hotspot" -> phone.read(name)
+        "ambient" -> onOff(!context.getSystemService(PowerManager::class.java).isInteractive &&
+            context.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)?.state in setOf(Display.STATE_DOZE, Display.STATE_DOZE_SUSPEND))
+        "adb" -> onOff(Accesses.granted(context, Access.SECURE))
         "calendar" -> personal.current()
         "notifications" -> NotificationWatcher.live?.present()
         else -> when (name.substringBefore(':')) {

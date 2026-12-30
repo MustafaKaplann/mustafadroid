@@ -60,3 +60,14 @@ G-003 için SHA-256: `61c4a11e74ae8b812a066ab922297bcdf24d3cd44916dc87fc0d9791d0
 | G-032 | 2026-12-30 | Tam ekran katman veya dokunma engeli telefonu kullanılmaz yapabilir | orta | Önlem: geri tuşu ve kapatma düğmesi, engelde süre sınırı (en çok 10 dakika) ve beş hızlı dokunuşla kaldırma |
 | G-033 | 2026-12-30 | Dokunulan öğelerin yazısı okunuyor | orta | Önlem: yalnız ilgili tetikleyici varken dinlenir, şifre kutuları atlanır, günlüğe yazılmaz |
 | G-034 | 2026-12-30 | Cihaz denetimleri düğmesi kilit ekranından çalışabilir | orta | Önlem: Android'in varsayılan kilit açma isteği değiştirilmedi. Cihazda sınanmadı |
+
+### 0.7.0 ile eklenenler
+
+| No | Tarih | Konu | Önem | Durum |
+|---|---|---|---|---|
+| G-035 | 2026-12-30 | Bilgisayar yardımcısı kabuk yetkisiyle komut çalıştırıyor | yüksek | Önlem: yalnız kullanıcı bilgisayardan başlatırsa çalışır, telefon yeniden başlayınca kapanır, yalnız telefonun içinden bağlanılır, her istek 192 bitlik anahtarla imzalanır ve anahtar hiç gönderilmez |
+| G-036 | 2026-12-30 | HTTP sunucusu ev ağına açık ve şifresiz | orta | Önlem: yalnız tetikleyici varken açık, yerel ağ dışını reddeder, en az 8 karakterlik anahtar ister, yanlış denemeyi yavaşlatır, gövde 256 KB ile sınırlı. Aynı ağı dinleyen biri anahtarı görebilir |
+| G-037 | 2026-12-30 | Web sayfası `mustafadroid://` bağlantısıyla makro başlatabilir | orta | Önlem: kodu bilmeyen başlatamaz; tahmin edilemeyecek kod uyarısı var |
+| G-038 | 2026-12-30 | Bütün dosyalara erişim, silme ve taşıma | yüksek | Önlem: üzerine yazmaz, dolu klasörü silmez, depo dışına çıkamaz; izin ayrıca istenir |
+| G-039 | 2026-12-30 | Pano ve sistem günlüğü okunuyor | orta | Önlem: yalnız ilgili tetikleyici varken; gizli işaretli pano metni atlanır; metin kaydedilmez, yalnız bellekte tutulur |
+| G-040 | 2026-12-30 | Dışarıdan gelen metin kabuk komutuna girebilir | orta | Önlem: eylemde uyarı var; paket adları denetleniyor. Kullanıcı kendi komutuna dış metin koyarsa engellenmez |

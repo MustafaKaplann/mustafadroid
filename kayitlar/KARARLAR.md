@@ -49,3 +49,8 @@ Her karar: ne seçildi, neden, kim karar verdi. Değişen karar silinmez; yeni k
 ## K-011 · Kalan iki listenin tamamı yapılacak (2026-12-30)
 - **Karar veren:** Mustafa. "Telefonda yapılabilecekler" (215) ve "ek bir şey isteyenler" (88) listeleri.
 - **Uygulama (Claude):** ücretli hizmete bağlanılmaz ve hesap açılmaz; yapay zekâ parçaları kullanıcının kendi adres ve anahtarıyla çalışır. Ek uygulama veya cihaz isteyen parçalar o varken çalışacak biçimde yazılır.
+
+## K-012 · Shizuku yerine kendi yardımcımız (2026-12-30)
+- **Karar veren:** Claude, K-011 kapsamında.
+- **Neden:** Shizuku kütüphanesi indirme ve ayrı bir uygulama isterdi. Aynı işi yapan küçük yardımcı uygulamanın içinde; bilgisayardan tek `adb` komutuyla başlar.
+- **Bedeli:** Telefon her yeniden başladığında komut bir kez daha çalıştırılır.

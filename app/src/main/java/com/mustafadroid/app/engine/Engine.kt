@@ -112,6 +112,18 @@ object Engine {
     lateinit var overlays: Overlays private set
     lateinit var layers: Layers private set
 
+    /** Son okunan pano metni; yalnız bellekte tutulur. */
+    @Volatile var clip: String? = null
+    private var clipAt = 0L
+    /** Aynı kopyalama hem dokunuştan hem kısa mesajdan fark edilebilir; bir kez sayılır. */
+    fun copied() {
+        synchronized(this) { val now = SystemClock.elapsedRealtime(); if (now - clipAt < 2000) return; clipAt = now }
+        scope.launch {
+            delay(400)
+            runCatching { layers.clipboard() }.onSuccess { if (it.isNotEmpty()) fire(Event("clipboard", mapOf("clip_text" to it))) }.onFailure { store.addLog("Hata, pano: ${it.message}") }
+        }
+    }
+
     /** İç içe parçaların metni ancak gösterilirken dolar. */
     fun fill(text: String, event: Event, macroName: String) = deviceState(event, macroName).fill(text)
 
@@ -277,6 +289,8 @@ object Engine {
             "drawer" -> if (layers.has("drawer")) "on" else "off"
             "overlay_text" -> if (overlays.textShown) "on" else "off"
             "floating" -> if (overlays.shown(id)) "on" else "off"
+            "clipboard" -> clip
+            "helper" -> if (HelperClient.live) "on" else "off"
             "tile" -> store.settings.value["tile_state"] ?: "off"
             "app_enabled" -> if (store.paused.value) "off" else "on"
             "mode" -> mode()

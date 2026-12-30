@@ -97,7 +97,8 @@ class ShareActivity : Activity() {
 
 object Entrances {
     fun update(c: Context) {
-        for ((cls, type) in listOf("NfcActivity" to "nfc_tag", "ShareActivity" to "share_text", "AssistActivity" to "assistant", "MacroControls" to "power_menu")) {
+        for ((cls, type) in listOf("NfcActivity" to "nfc_tag", "ShareActivity" to "share_text", "AssistActivity" to "assistant", "MacroControls" to "power_menu",
+            "OpenFileActivity" to "file_opened", "ShareFileActivity" to "share_file", "LinkActivity" to "link_opened")) {
             if (cls == "MacroControls" && Build.VERSION.SDK_INT < 30) continue
             val state = if (Engine.uses(type)) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
             val name = ComponentName(c, "com.mustafadroid.app.engine.$cls")
