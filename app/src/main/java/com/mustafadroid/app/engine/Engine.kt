@@ -289,6 +289,8 @@ object Engine {
             "drawer" -> if (layers.has("drawer")) "on" else "off"
             "overlay_text" -> if (overlays.textShown) "on" else "off"
             "floating" -> if (overlays.shown(id)) "on" else "off"
+            "edge_light" -> if (layers.has("edge")) "on" else "off"
+            "camera_ring" -> if (layers.has("ring")) "on" else "off"
             "clipboard" -> clip
             "helper" -> if (HelperClient.live) "on" else "off"
             "tile" -> store.settings.value["tile_state"] ?: "off"

@@ -1,14 +1,19 @@
 package com.mustafadroid.app.engine
 
+import android.animation.ObjectAnimator
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.ActivityInfo
+import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ImageDecoder
+import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.drawable.AnimatedImageDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -193,7 +198,35 @@ class Layers(private val context: Context) {
 
     suspend fun dim(level: Long) = withContext(Dispatchers.Main) {
         if (level <= 0) drop("dim")
-        else put("dim", View(context).apply { setBackgroundColor(Color.BLACK) }, params(-1, -1, passive or whole, Gravity.CENTER).apply { alpha = minOf(level, 80L) / 100f })
+        else { drop("edge"); put("dim", View(context).apply { setBackgroundColor(Color.BLACK) }, params(-1, -1, passive or whole, Gravity.CENTER).apply { alpha = minOf(level, 80L) / 100f }) }
+    }
+
+    // --- Kenar ve kamera ışığı ---
+    /** Yanıp sönerek parlayan çizgi; [draw] çizgiyi yerleştirir. */
+    private inner class Glow(color: Int, width: Int, private val draw: (Canvas, Paint, Glow) -> Unit) : View(context) {
+        private val lines = listOf(3f to 50, 2f to 90, 1f to 255).map { (k, a) -> Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = dp(width) * k; this.color = color; alpha = a } }
+        private val pulse = ObjectAnimator.ofFloat(this, ALPHA, 0.35f, 1f).apply { duration = 900; repeatMode = ValueAnimator.REVERSE; repeatCount = ValueAnimator.INFINITE }
+        override fun onDraw(canvas: Canvas) = lines.forEach { draw(canvas, it, this) }
+        override fun onAttachedToWindow() { super.onAttachedToWindow(); pulse.start() }
+        override fun onDetachedFromWindow() { pulse.cancel(); super.onDetachedFromWindow() }
+    }
+    private fun WindowManager.LayoutParams.overCutout() = apply { if (Build.VERSION.SDK_INT >= 28) layoutInDisplayCutoutMode = if (Build.VERSION.SDK_INT >= 30) WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS else WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES }
+
+    suspend fun edge(color: Int, width: Int, seconds: Long) = withContext(Dispatchers.Main) {
+        // İki katman üst üste binince Android alttaki uygulamaya dokunmayı kesiyor.
+        if (has("dim")) error("ekran karartması açıkken kenar ışığı yakılamaz")
+        val r = dp(28).toFloat()
+        put("edge", Glow(color, width) { c, p, v -> c.drawRoundRect(0f, 0f, v.width.toFloat(), v.height.toFloat(), r, r, p) }, params(-1, -1, passive or whole, Gravity.CENTER).overCutout().apply { alpha = 0.8f }, seconds)
+    }
+
+    suspend fun ring(color: Int, width: Int, seconds: Long) = withContext(Dispatchers.Main) {
+        if (Build.VERSION.SDK_INT < 29) error("Android 10 gerekiyor")
+        val hole = context.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY).cutout?.boundingRects?.firstOrNull { !it.isEmpty } ?: error("bu telefonda kamera deliği bulunamadı")
+        // Sistem deliği ekranın kenarına kadar uzatarak bildirir; halka kısa kenara göre çizilir.
+        val size = minOf(hole.width(), hole.height()); val pad = dp(width) * 2
+        val cy = if (hole.height() > hole.width()) hole.bottom - size / 2 else hole.centerY()
+        val p = params(size + pad * 2, size + pad * 2, passive or whole, Gravity.TOP or Gravity.START).overCutout().apply { x = hole.centerX() - size / 2 - pad; y = cy - size / 2 - pad; alpha = 0.8f }
+        put("ring", Glow(color, width) { c, paint, v -> c.drawCircle(v.width / 2f, v.height / 2f, size / 2f + dp(width) / 2f, paint) }, p, seconds)
     }
 
     @SuppressLint("ClickableViewAccessibility") // Dokunuşu yutmak işin kendisi.

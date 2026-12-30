@@ -6,6 +6,7 @@ import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.speech.RecognizerIntent
 import android.widget.EditText
 import android.widget.FrameLayout
 import com.mustafadroid.app.core.Event
@@ -60,6 +61,13 @@ class PromptActivity : Activity() {
                 return
             }
         }
+        if (intent.getStringExtra("kind") == "voice") {
+            if (savedInstanceState == null) runCatching {
+                startActivityForResult(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    .apply { intent.getStringExtra("text")?.takeIf { it.isNotBlank() }?.let { putExtra(RecognizerIntent.EXTRA_PROMPT, it) } }, 3)
+            }.onFailure { finish() }
+            return
+        }
         val text = intent.getStringExtra("text").orEmpty()
         val title = intent.getStringExtra("title").orEmpty()
         val b = AlertDialog.Builder(this).setOnDismissListener { finish() }
@@ -87,7 +95,7 @@ class PromptActivity : Activity() {
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(request: Int, result: Int, data: Intent?) {
-        if (result == RESULT_OK) Prompts.answer(id, if (request == 1) "evet" else data?.data?.also { runCatching { contentResolver.takePersistableUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION) } }?.toString().orEmpty())
+        if (result == RESULT_OK) Prompts.answer(id, if (request == 1) "evet" else if (request == 3) data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty() else data?.data?.also { runCatching { contentResolver.takePersistableUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION) } }?.toString().orEmpty())
         finish()
     }
 

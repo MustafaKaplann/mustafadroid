@@ -71,3 +71,15 @@ G-003 için SHA-256: `61c4a11e74ae8b812a066ab922297bcdf24d3cd44916dc87fc0d9791d0
 | G-038 | 2026-12-30 | Bütün dosyalara erişim, silme ve taşıma | yüksek | Önlem: üzerine yazmaz, dolu klasörü silmez, depo dışına çıkamaz; izin ayrıca istenir |
 | G-039 | 2026-12-30 | Pano ve sistem günlüğü okunuyor | orta | Önlem: yalnız ilgili tetikleyici varken; gizli işaretli pano metni atlanır; metin kaydedilmez, yalnız bellekte tutulur |
 | G-040 | 2026-12-30 | Dışarıdan gelen metin kabuk komutuna girebilir | orta | Önlem: eylemde uyarı var; paket adları denetleniyor. Kullanıcı kendi komutuna dış metin koyarsa engellenmez |
+
+### 0.8.0 ile eklenenler
+
+| No | Tarih | Konu | Önem | Durum |
+|---|---|---|---|---|
+| G-041 | 2026-12-30 | Yapay zekâ anahtarı telefonda duruyor | yüksek | Önlem: Android'in güvenli deposundaki anahtarla şifreli; yedeğe, makroya ve günlüğe girmez; adres değişince silinir; hata iletisinde gizlenir; yönlendirme izlenmez |
+| G-042 | 2026-12-30 | Metin, resim ve ekran görüntüsü yapay zekâ hizmetine gidiyor | yüksek | Önlem: yalnız kullanıcı adres ve anahtar girip eylemi eklerse; eylemde uyarı var. Ekran okunurken görünen her şey gider |
+| G-043 | 2026-12-30 | Döngüye giren makro yapay zekâ faturasını şişirebilir | orta | Önlem: dakikada 10, günde 200 istek. Günlük sayaç uygulama yeniden başlayınca sıfırlanır |
+| G-044 | 2026-12-30 | İnternetten tetiklemede konu adını bilen herkes makroyu başlatır | yüksek | Önlem: en az 16 karakterlik ad, eski mesajları atlama, uyarı. Sunucuyu işleten mesajı okuyabilir. Gelen metin kabuk komutuna konmamalı |
+| G-045 | 2026-12-30 | Yapay zekâ asistanı telefonda makro çalıştırabilir (MCP) | yüksek | Önlem: yalnız eklenen makrolar araç olur, anahtar şart, yalnız yerel ağ, tarayıcıdan gelen istek reddedilir. Bağlantı şifresiz; aynı ağı dinleyen anahtarı görebilir |
+| G-046 | 2026-12-30 | Kullanıcının JavaScript kodu | orta | Önlem: ağ, dosya ve içerik erişimi kapalı, süre sınırlı, telefona erişemez |
+| G-047 | 2026-12-30 | Tasker/Locale eklentileri başka uygulamaların kodu | orta | Önlem: yalnız seçilen eklentiye gönderilir; gelen haberde durum yine o eklentiye sorulur. Eklentinin ne yaptığı denetlenemez |

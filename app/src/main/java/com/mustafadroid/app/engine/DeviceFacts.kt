@@ -6,6 +6,7 @@ import android.app.KeyguardManager
 import android.app.NotificationManager
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
+import android.bluetooth.BluetoothClass
 import android.bluetooth.BluetoothManager
 import android.content.ContentResolver
 import android.content.Context
@@ -24,11 +25,14 @@ import android.net.wifi.WifiManager
 import android.nfc.NfcAdapter
 import android.os.BatteryManager
 import android.os.PowerManager
+import android.os.Process
 import android.os.SystemClock
+import android.os.UserManager
 import android.provider.Settings
 import android.view.Display
 import android.view.accessibility.AccessibilityManager
 import androidx.core.location.LocationManagerCompat
+import androidx.core.net.toUri
 import com.mustafadroid.app.core.Access
 import kotlinx.coroutines.CoroutineScope
 
@@ -91,6 +95,10 @@ class DeviceFacts(private val context: Context, scope: CoroutineScope) {
             context.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)?.state in setOf(Display.STATE_DOZE, Display.STATE_DOZE_SUSPEND))
         "adb" -> onOff(Accesses.granted(context, Access.SECURE))
         "calendar" -> personal.current()
+        "dock" -> onOff((context.registerReceiver(null, IntentFilter(Intent.ACTION_DOCK_EVENT))?.getIntExtra(Intent.EXTRA_DOCK_STATE, 0) ?: 0) != 0)
+        "android_auto" -> onOff(androidAuto())
+        "work_profile" -> context.getSystemService(UserManager::class.java).let { um -> onOff(um.userProfiles.any { it != Process.myUserHandle() && !um.isQuietModeEnabled(it) }) }
+        "watch" -> watch()
         "notifications" -> NotificationWatcher.live?.present()
         else -> when (name.substringBefore(':')) {
             "volume" -> volume(name.substringAfter(':')).toString()
@@ -148,6 +156,19 @@ class DeviceFacts(private val context: Context, scope: CoroutineScope) {
             onOff(devices.any { it.name.orEmpty().contains(name, ignoreCase = true) && it.javaClass.getMethod("isConnected").invoke(it) == true })
         }.getOrNull()
     }
+
+    @SuppressLint("MissingPermission")
+    private fun watch(): String? {
+        if (!Accesses.granted(context, Access.BLUETOOTH)) return null
+        return runCatching {
+            onOff(context.getSystemService(BluetoothManager::class.java).adapter.bondedDevices.any { it.bluetoothClass?.majorDeviceClass == BluetoothClass.Device.Major.WEARABLE && it.javaClass.getMethod("isConnected").invoke(it) == true })
+        }.getOrNull()
+    }
+
+    /** 0 bağlı değil, 1 aracın kendi sistemi, 2 telefondan yansıtma. Android Auto yoksa sorgu boş döner. */
+    private fun androidAuto() = runCatching {
+        context.contentResolver.query("content://androidx.car.app.connection".toUri(), arrayOf("CarConnectionState"), null, null, null)?.use { it.moveToFirst() && it.getInt(0) != 0 }
+    }.getOrNull() == true
 
     fun dark(c: Configuration) = onOff(c.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES)
     fun orientation(c: Configuration) = if (c.orientation == Configuration.ORIENTATION_LANDSCAPE) "landscape" else "portrait"

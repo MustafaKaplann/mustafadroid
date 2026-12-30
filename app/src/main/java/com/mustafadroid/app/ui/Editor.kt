@@ -28,6 +28,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mustafadroid.app.core.*
 import com.mustafadroid.app.engine.Accesses
 import com.mustafadroid.app.engine.Engine
+import com.mustafadroid.app.engine.Plugins
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import java.util.UUID
@@ -202,7 +203,7 @@ private fun ItemDialog(kind: Kind, item: Item, apps: Map<String, String>, macros
                     OutlinedButton(onClick = { request(a) }) { Text("İzin ver") }
                 }
                 def.fields.forEach { f ->
-                    FieldInput(f, params[f.key].orEmpty(), apps, macros, magic = (kind == Kind.ACTION || kind == Kind.ELEMENT) && !f.isName) { params = params + (f.key to it); error = null }
+                    FieldInput(f, params[f.key].orEmpty(), apps, macros, magic = (kind == Kind.ACTION || kind == Kind.ELEMENT) && !f.isName && f.key !in MagicText.raw) { params = params + (f.key to it); error = null }
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
@@ -235,6 +236,7 @@ private fun FieldInput(f: Field, value: String, apps: Map<String, String>, macro
         FieldKind.PLACE -> PlaceInput(f, value, onChange)
         FieldKind.CELL -> CellInput(f, value, onChange)
         FieldKind.SOUND, FieldKind.IMAGE, FieldKind.SHORTCUT, FieldKind.FOLDER -> FileInput(f, value, onChange)
+        FieldKind.PLUGIN -> PluginInput(f, value, onChange)
         FieldKind.ITEMS -> ItemsInput(f, value, apps, macros, onChange)
         FieldKind.TRIGGER_TYPE -> PickInput(f, value, "Tetikleyici seç", Catalog.all.filter { it.kind == Kind.TRIGGER }.map { it.type to it.title }, onChange)
         FieldKind.MACRO -> PickInput(f, value, "Makro seç", macros.map { it.id to it.name }, onChange)
@@ -328,6 +330,30 @@ private fun FileInput(f: Field, value: String, onChange: (String) -> Unit) {
             }.onFailure { status = "Telefonda seçim ekranı açılamadı." }
         }) { Text(if (value.isBlank()) "Seç" else "Seçildi, değiştir") }
         if (status.isNotEmpty()) Text(status, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+/** Kurulu eklentiler; seçilince eklentinin kendi ayar ekranı açılır. */
+@Composable
+private fun PluginInput(f: Field, value: String, onChange: (String) -> Unit) {
+    val c = LocalContext.current
+    val list = remember { Plugins.list(c, f.of) }
+    var open by remember { mutableStateOf(false) }
+    var chosen by remember { mutableStateOf<Plugins.Choice?>(null) }
+    var status by remember { mutableStateOf("") }
+    val edit = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val p = chosen ?: return@rememberLauncherForActivityResult
+        runCatching { Plugins.chosen(c, p, f.of, r.resultCode, r.data) }.onSuccess { if (it != null) { status = ""; onChange(it) } }.onFailure { status = "Olmadı: ${it.message}" }
+    }
+    Column {
+        Text(f.label, style = MaterialTheme.typography.labelLarge)
+        if (list.isEmpty()) Text("Telefonda uygun bir eklenti kurulu değil.", style = MaterialTheme.typography.bodyMedium)
+        else OutlinedButton(onClick = { open = true }) { Text(if (value.isBlank()) "Eklenti seç" else pluginTitle(value)) }
+        if (status.isNotEmpty()) Text(status, style = MaterialTheme.typography.bodySmall)
+    }
+    if (open) ListDialog("Eklenti seç", list, { it.name }, { open = false }) { p ->
+        open = false; chosen = p
+        runCatching { edit.launch(Plugins.edit(p, f.of, value)) }.onFailure { status = "Eklentinin ayar ekranı açılamadı." }
     }
 }
 

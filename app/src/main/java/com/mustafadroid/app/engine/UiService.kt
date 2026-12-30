@@ -2,6 +2,7 @@ package com.mustafadroid.app.engine
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.accessibilityservice.FingerprintGestureController
 import android.accessibilityservice.GestureDescription
 import android.graphics.Bitmap
 import android.graphics.Path
@@ -54,7 +55,25 @@ class UiService : AccessibilityService() {
         info.eventTypes = types
         val base = AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
         info.flags = if (Engine.uses("volume_key", "volume_long")) base or AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS else base
+        val finger = Engine.uses("fingerprint")
+        if (finger) info.flags = info.flags or AccessibilityServiceInfo.FLAG_REQUEST_FINGERPRINT_GESTURES
         serviceInfo = info
+        if (finger != swipes) {
+            swipes = finger
+            if (finger) { fingerprintGestureController.registerFingerprintGestureCallback(fingers, null); delay(3000); if (swipes && !fingerprintGestureController.isGestureDetectionAvailable) Engine.store.addLog("Parmak izi okuyucusu kaydırmayı bildirmiyor; telefon desteklemiyor olabilir") }
+            else fingerprintGestureController.unregisterFingerprintGestureCallback(fingers)
+        }
+    }
+
+    private var swipes = false
+    private val fingers = object : FingerprintGestureController.FingerprintGestureCallback() {
+        override fun onGestureDetected(gesture: Int) {
+            val dir = when (gesture) {
+                FingerprintGestureController.FINGERPRINT_GESTURE_SWIPE_UP -> "up"; FingerprintGestureController.FINGERPRINT_GESTURE_SWIPE_DOWN -> "down"
+                FingerprintGestureController.FINGERPRINT_GESTURE_SWIPE_LEFT -> "left"; FingerprintGestureController.FINGERPRINT_GESTURE_SWIPE_RIGHT -> "right"; else -> return
+            }
+            Engine.fire(Event("fingerprint", mapOf("dir" to dir)))
+        }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {

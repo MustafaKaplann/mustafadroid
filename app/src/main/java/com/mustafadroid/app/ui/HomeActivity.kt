@@ -19,12 +19,17 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.pm.ShortcutInfoCompat
@@ -36,6 +41,7 @@ import com.mustafadroid.app.R
 import com.mustafadroid.app.core.*
 import com.mustafadroid.app.engine.Accesses
 import com.mustafadroid.app.engine.HelperClient
+import com.mustafadroid.app.engine.KeyBox
 import com.mustafadroid.app.engine.Engine
 import com.mustafadroid.app.engine.RunActivity
 import kotlinx.coroutines.Dispatchers
@@ -232,13 +238,54 @@ private fun SettingsDialog(settings: Map<String, String>, onClose: () -> Unit) {
         onDismissRequest = onClose,
         title = { Text("Ayarlar") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(16.dp)) {
                 choice("Tema", "theme", "system", listOf("system" to "Telefona uy", "light" to "Açık", "dark" to "Koyu"))
                 choice("Günlükte tutulacak satır", "log", "300", listOf("100" to "100", "300" to "300", "1000" to "1000"))
+                AiSettings(settings)
             }
         },
         confirmButton = { TextButton(onClose) { Text("Kapat") } },
     )
+}
+
+/** Yapay zekâ hizmeti: adres, anahtar ve model kullanıcının. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AiSettings(settings: Map<String, String>) {
+    var format by remember { mutableStateOf(settings["ai_format"] ?: "claude") }
+    var address by remember { mutableStateOf(settings["ai_address"] ?: Ai.CLAUDE) }
+    var model by remember { mutableStateOf(settings["ai_model"] ?: Ai.CLAUDE_MODEL) }
+    var audio by remember { mutableStateOf(settings["ai_audio"].orEmpty()) }
+    var key by remember { mutableStateOf("") }
+    var status by remember { mutableStateOf("") }
+    val stored = settings["ai_key"] != null
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Yapay zekâ", style = MaterialTheme.typography.labelLarge)
+        Text("Kendi hesabının anahtarını kullanır; ücreti hizmet sana yazar. Kazara çok harcanmasın diye dakikada en çok 10, günde en çok 200 istek gönderilir.", style = MaterialTheme.typography.bodySmall)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(format == "claude", { if (format != "claude") { format = "claude"; address = Ai.CLAUDE; model = Ai.CLAUDE_MODEL } }, { Text("Claude") })
+            FilterChip(format == "openai", { if (format != "openai") { format = "openai"; address = ""; model = "" } }, { Text("OpenAI uyumlu") })
+        }
+        OutlinedTextField(address, { address = it }, Modifier.fillMaxWidth(), label = { Text(if (format == "claude") "Adres" else "Adres (çoğunda /v1 ile biter)") }, singleLine = true)
+        OutlinedTextField(model, { model = it }, Modifier.fillMaxWidth(), label = { Text("Model") }, singleLine = true)
+        if (format == "openai") OutlinedTextField(audio, { audio = it }, Modifier.fillMaxWidth(), label = { Text("Ses modeli (isteğe bağlı)") }, singleLine = true)
+        OutlinedTextField(key, { key = it }, Modifier.fillMaxWidth(), label = { Text(if (stored) "Anahtar kayıtlı (değiştirmek için yaz)" else "Anahtar") }, singleLine = true,
+            visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = {
+                val problem = if (address.isBlank() || model.isBlank()) "Adres ve model boş olamaz" else UrlPolicy.error(address)
+                if (problem != null) { status = problem; return@OutlinedButton }
+                // Eski anahtar yeni adrese gitmesin.
+                val moved = address.trim() != settings["ai_address"]
+                runCatching {
+                    if (key.isNotBlank()) Engine.store.set("ai_key", KeyBox.seal(key.trim())) else if (moved) Engine.store.set("ai_key", "")
+                    mapOf("ai_format" to format, "ai_address" to address.trim(), "ai_model" to model.trim(), "ai_audio" to audio.trim()).forEach { (k, v) -> Engine.store.set(k, v) }
+                }.onSuccess { status = if (key.isBlank() && moved && stored) "Kaydedildi. Adres değiştiği için anahtarı yeniden gir." else "Kaydedildi."; key = "" }.onFailure { status = "Anahtar şifrelenemedi, kaydedilmedi." }
+            }) { Text("Kaydet") }
+            if (stored) TextButton(onClick = { Engine.store.set("ai_key", ""); status = "Anahtar silindi." }) { Text("Anahtarı sil") }
+        }
+        if (status.isNotEmpty()) Text(status, style = MaterialTheme.typography.bodySmall)
+    }
 }
 
 private fun Context.pinShortcut(m: Macro) {

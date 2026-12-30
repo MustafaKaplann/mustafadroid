@@ -5,6 +5,8 @@ import kotlinx.coroutines.delay
 
 /** {battery}, {not_title} veya {v=ad} gibi ifadeleri tek geçişte doldurur; gelen değer yeniden yorumlanmaz. */
 object MagicText {
+    /** Doldurulmadan geçen alanlar: gelen değer listenin, kodun veya eklenti ayarının yapısını bozabilir. */
+    val raw = Nested.keys + setOf("script", "plugin")
     /** Düzenleyicide önerilen değerler. */
     val known = listOf(
         "battery" to "Pil seviyesi", "charging" to "Şarjda mı (evet/hayır)", "time" to "Saat", "date" to "Tarih",
@@ -20,6 +22,7 @@ object MagicText {
         "track_title" to "Çalan şarkı", "track_artist" to "Çalan sanatçı", "ip" to "Yeni IP adresi", "setting_value" to "Değişen sistem ayarının değeri",
         "weather_degrees" to "Hava sıcaklığı (°C)", "weather_state" to "Hava durumu", "weather_humidity" to "Nem (%)", "weather_wind" to "Rüzgâr (km/sa)",
         "clicked_text" to "Dokunulan öğenin yazısı", "toast_text" to "Kısa mesajın metni", "button" to "Kendi ekranımda basılan düğme", "clip_text" to "Panoya kopyalanan metin", "http_body" to "HTTP isteğinin gövdesi", "log_line" to "Sistem günlüğü satırı",
+        "webhook_text" to "İnternetten gelen mesaj", "webhook_title" to "İnternetten gelen mesajın başlığı",
         "bt_name" to "Bluetooth cihazının adı", "var_value" to "Değişen değişkenin yeni değeri",
     )
 
@@ -145,7 +148,7 @@ object Runner {
             val raw = actions[i]
             if (raw.params.values.none { '{' in it }) return raw
             val values = host.values() + data
-            return raw.copy(params = raw.params.mapValues { if (it.key in Nested.keys) it.value else MagicText.fill(it.value, values, host.getVars(), url = it.key == "url") })
+            return raw.copy(params = raw.params.mapValues { if (it.key in MagicText.raw) it.value else MagicText.fill(it.value, values, host.getVars(), url = it.key == "url") })
         }
         fun holds(a: Item) = if (a["when"].isNotBlank()) host.allows(Nested.decode(a["when"])) else compare(a["left"], a["op"], a["right"])
         /** Sıradaki değeri değişkenlere yazar; kalmadıysa false. */

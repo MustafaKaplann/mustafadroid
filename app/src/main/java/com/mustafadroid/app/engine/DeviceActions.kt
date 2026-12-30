@@ -180,7 +180,7 @@ class DeviceActions(private val context: Context) {
             "clear_notifications" -> watcher().clear(a["package"])
 
             "macro_state" -> Engine.changeState(a["macro"], a["state"])
-            else -> if (!manage.perform(a, setVar) && !phone.perform(a, event, setVar) && !screens.perform(a, fill, setVar) && !systems.perform(a, event, setVar)) error("bilinmeyen eylem")
+            else -> if (!manage.perform(a, setVar) && !phone.perform(a, event, setVar) && !screens.perform(a, fill, setVar) && !systems.perform(a, event, setVar) && !smart.perform(a, event, setVar)) error("bilinmeyen eylem")
         }
     }
 
@@ -189,6 +189,7 @@ class DeviceActions(private val context: Context) {
     private val phone = PhoneActions(context, this)
     private val screens = ScreenActions(context, this)
     private val systems = SystemActions(context, this)
+    private val smart = SmartActions(context, this)
 
     internal suspend fun weather(place: String): Weather =
         Weather.parse(http("GET", Weather.url(Place.parse(place) ?: error("yer anlaşılamadı")), ""))

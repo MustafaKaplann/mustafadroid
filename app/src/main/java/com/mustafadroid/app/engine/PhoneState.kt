@@ -135,7 +135,7 @@ class Sensors(context: Context) {
 
     companion object {
         val types = mapOf("light" to Sensor.TYPE_LIGHT, "proximity" to Sensor.TYPE_PROXIMITY, "pressure" to Sensor.TYPE_PRESSURE, "magnetic" to Sensor.TYPE_MAGNETIC_FIELD,
-            "acceleration" to Sensor.TYPE_ACCELEROMETER, "humidity" to Sensor.TYPE_RELATIVE_HUMIDITY, "temperature" to Sensor.TYPE_AMBIENT_TEMPERATURE)
+            "acceleration" to Sensor.TYPE_ACCELEROMETER, "humidity" to Sensor.TYPE_RELATIVE_HUMIDITY, "temperature" to Sensor.TYPE_AMBIENT_TEMPERATURE, "hinge" to 36 /* TYPE_HINGE_ANGLE, API 30 */)
         /** Üç eksenli algılayıcılarda yön değil büyüklük kullanılır. */
         fun amount(v: FloatArray, name: String) = if (name == "magnetic" || name == "acceleration") sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) else v[0]
     }

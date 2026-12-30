@@ -54,3 +54,9 @@ Her karar: ne seçildi, neden, kim karar verdi. Değişen karar silinmez; yeni k
 - **Karar veren:** Claude, K-011 kapsamında.
 - **Neden:** Shizuku kütüphanesi indirme ve ayrı bir uygulama isterdi. Aynı işi yapan küçük yardımcı uygulamanın içinde; bilgisayardan tek `adb` komutuyla başlar.
 - **Bedeli:** Telefon her yeniden başladığında komut bir kez daha çalıştırılır.
+
+## K-013 · Karekod okuyucusu ve internet tetikleyicisi (2026-12-30)
+- **Karar veren:** Claude, K-011 kapsamında.
+- **Karekod:** Kütüphane indirmemek için okuyucu kendimiz yazdık.
+- **İnternetten tetikleme:** Kendi sunucumuz veya hesap gerekmesin diye ntfy kullanıldı; adres değiştirilebilir, isteyen kendi sunucusunu yazar.
+- **Çevrimdışı yazı okuma (OCR):** Kütüphane indirmek gerekiyor; Mustafa'nın iznine bırakıldı.

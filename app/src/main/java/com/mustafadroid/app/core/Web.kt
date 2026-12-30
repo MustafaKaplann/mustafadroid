@@ -1,5 +1,6 @@
 package com.mustafadroid.app.core
 
+import kotlinx.serialization.json.*
 import java.net.InetAddress
 import java.net.URLDecoder
 
@@ -50,4 +51,15 @@ fun switchState(label: String): String? {
         words.any { it in setOf("açık", "on", "bağlı", "connected") } -> "on"
         else -> null
     }
+}
+
+/** ntfy akışının bir satırı. */
+object Ntfy {
+    class Message(val id: String, val time: Long, val title: String, val text: String)
+    /** Yalnız gerçek mesajlar; bağlantı ve canlılık satırlarında null. */
+    fun parse(line: String): Message? = runCatching {
+        val o = Json.parseToJsonElement(line).jsonObject
+        fun s(k: String) = (o[k] as? JsonPrimitive)?.contentOrNull.orEmpty()
+        if (s("event") != "message") null else Message(s("id"), s("time").toLong(), s("title"), s("message"))
+    }.getOrNull()
 }

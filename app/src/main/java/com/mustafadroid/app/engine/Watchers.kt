@@ -7,10 +7,12 @@ import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.database.ContentObserver
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -33,6 +35,7 @@ import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.Telephony
 import android.view.KeyEvent
+import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
 import androidx.core.net.toUri
 import com.mustafadroid.app.core.*
@@ -281,6 +284,21 @@ class Watchers(private val context: Context, private val scope: CoroutineScope) 
     }, { logProcess?.destroy(); logProcess = null })
 
     private val http = HttpServer(scope)
+    private val webhooks = Webhooks(scope)
+    private val plugins = Plugins.Watch(context, scope).let { Toggle(it::start, it::stop) }
+
+    // --- Spotify ---
+    private val spotifyReceiver = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) {
+            // Bu yayını başka uygulamalar da yollayabilir; içeriği yalnız metin olarak kullanılır.
+            runCatching {
+                val song = mapOf("track_title" to i.getStringExtra("track").orEmpty(), "track_artist" to i.getStringExtra("artist").orEmpty())
+                if (i.action == SPOTIFY_TRACK) { if (known.put("spotify", song.toString()) != song.toString() && song["track_title"] != "") Engine.fire(Event("spotify", song + ("state" to "track"))) }
+                else { val now = if (i.getBooleanExtra("playing", false)) "play" else "pause"; if (known.put("spotify_play", now) != now) Engine.fire(Event("spotify", song + ("state" to now))) }
+            }
+        }
+    }
+    private val spotify = Toggle({ ContextCompat.registerReceiver(context, spotifyReceiver, IntentFilter().apply { addAction(SPOTIFY_TRACK); addAction(SPOTIFY_PLAY) }, ContextCompat.RECEIVER_EXPORTED) }, { context.unregisterReceiver(spotifyReceiver) })
 
     // --- Yoklama ---
     private fun state(type: String, value: String) { val old = known.put(type, value); if (old != null && old != value) Engine.fire(Event(type, mapOf("state" to value))) }
@@ -346,7 +364,9 @@ class Watchers(private val context: Context, private val scope: CoroutineScope) 
         mic.set(want("mic"))
         main.post { button.set(!closed && want("media_button")); track.set(!closed && want("track", Access.NOTIFICATION_LISTENER)) }
         logcat.set(want("logcat", Access.LOGS))
-        http.update(if (closed) emptySet() else Engine.items("http_request").filter { it["key"].isNotBlank() }.mapNotNull { it["port"].trim().toIntOrNull() }.toSet())
+        http.update(if (closed) emptySet() else (Engine.items("http_request") + Engine.items("mcp")).filter { it["key"].isNotBlank() }.mapNotNull { it["port"].trim().toIntOrNull() }.toSet())
+        webhooks.update(if (closed) emptySet() else Engine.items("webhook").filter { UrlPolicy.error(it["server"]) == null && it["topic"].isNotBlank() }.map { it["server"].trim().trimEnd('/') to it["topic"].trim() }.toSet())
+        plugins.set(want("plugin")); spotify.set(want("spotify"))
         stepper.set(want("activity", Access.ACTIVITY))
         moving.set(want("activity", Access.ACTIVITY) && Engine.items("activity").any { it["state"] == "vehicle" } && Accesses.foregroundLocation(context))
     }
@@ -355,11 +375,12 @@ class Watchers(private val context: Context, private val scope: CoroutineScope) 
     @Synchronized fun close() {
         closed = true
         loop.cancel()
-        listOf(sms.toggle, photos.toggle, videos.toggle, mic, stepper, moving, logcat).forEach { it.set(false) }
-        http.update(emptySet())
+        listOf(sms.toggle, photos.toggle, videos.toggle, mic, stepper, moving, logcat, plugins, spotify).forEach { it.set(false) }
+        http.update(emptySet()); webhooks.update(emptySet())
         main.post { button.set(false); track.set(false) }
         stopScan()
     }
 
-    private companion object { val partial = listOf(".crdownload", ".part", ".partial", ".tmp", ".download"); val simple = listOf("network_type", "signal", "sim", "roaming", "data", "usb_tether", "auto_rotate", "sync") }
+    private companion object { val partial = listOf(".crdownload", ".part", ".partial", ".tmp", ".download"); val simple = listOf("network_type", "signal", "sim", "roaming", "data", "usb_tether", "auto_rotate", "sync", "android_auto", "work_profile", "watch")
+        const val SPOTIFY_TRACK = "com.spotify.music.metadatachanged"; const val SPOTIFY_PLAY = "com.spotify.music.playbackstatechanged" }
 }

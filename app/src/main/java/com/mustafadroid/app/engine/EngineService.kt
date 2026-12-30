@@ -80,6 +80,7 @@ class EngineService : Service() {
                 UsbManager.ACTION_USB_DEVICE_ATTACHED -> state("usb", "on")
                 UsbManager.ACTION_USB_DEVICE_DETACHED -> state("usb", "off")
                 NfcAdapter.ACTION_ADAPTER_STATE_CHANGED -> changed("nfc")
+                Intent.ACTION_DOCK_EVENT -> changed("dock")
                 HOTSPOT -> hotspot(intent.getIntExtra("wifi_state", 0), isInitialStickyBroadcast)
                 Intent.ACTION_USER_PRESENT -> { state("screen", "unlocked"); Engine.awake() }
                 // Kayıt anında gelen eski durum yeni bir olay değildir.
@@ -231,7 +232,7 @@ class EngineService : Service() {
         showForeground()
         motion = MotionWatcher(this) { type, value -> when (type) { "shake" -> Engine.fire(Event("shake")); "light" -> crossing(type, value); else -> if (type.startsWith("sensor:")) sensor(type.substringAfter(':'), value) else changed(type, value) } }
         watchers = Watchers(this, scope)
-        for (type in listOf("wifi", "internet", "airplane", "battery_saver", "gps", "ringer", "dnd", "music", "dark", "orientation", "vpn", "nfc"))
+        for (type in listOf("wifi", "internet", "airplane", "battery_saver", "gps", "ringer", "dnd", "music", "dark", "orientation", "vpn", "nfc", "dock"))
             Engine.facts.read(type)?.let { known[type] = it }
         ssid = Engine.facts.read("ssid").orEmpty()
 
@@ -242,7 +243,7 @@ class EngineService : Service() {
                 PowerManager.ACTION_POWER_SAVE_MODE_CHANGED, LocationManager.PROVIDERS_CHANGED_ACTION, AudioManager.RINGER_MODE_CHANGED_ACTION,
                 NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED, BluetoothDevice.ACTION_ACL_CONNECTED, BluetoothDevice.ACTION_ACL_DISCONNECTED,
                 TelephonyManager.ACTION_PHONE_STATE_CHANGED, Intent.ACTION_DREAMING_STARTED, Intent.ACTION_DREAMING_STOPPED,
-                UsbManager.ACTION_USB_DEVICE_ATTACHED, UsbManager.ACTION_USB_DEVICE_DETACHED, NfcAdapter.ACTION_ADAPTER_STATE_CHANGED, HOTSPOT).forEach(::addAction)
+                UsbManager.ACTION_USB_DEVICE_ATTACHED, UsbManager.ACTION_USB_DEVICE_DETACHED, NfcAdapter.ACTION_ADAPTER_STATE_CHANGED, Intent.ACTION_DOCK_EVENT, HOTSPOT).forEach(::addAction)
         }, ContextCompat.RECEIVER_EXPORTED)
         ContextCompat.registerReceiver(this, receiver, IntentFilter().apply {
             listOf(Intent.ACTION_PACKAGE_ADDED, Intent.ACTION_PACKAGE_REMOVED, Intent.ACTION_PACKAGE_REPLACED).forEach(::addAction)

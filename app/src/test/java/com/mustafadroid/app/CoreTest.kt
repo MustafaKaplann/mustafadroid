@@ -177,7 +177,7 @@ class CoreTest {
             val up = t["op"] != "below"
             val level = t["level"].toLongOrNull() ?: 0
             val e = Event(d.type, t.params + mapOf("app_package" to "x", "bt_name" to "x", "var_name" to "x", "not_text" to "x", "sms_from" to "x", "sms_text" to "x",
-                "intent_action" to "x", "shared_text" to "x", "macro_id" to "x", "group_id" to t.id, "item_id" to t.id, "mode" to "x", "sms_to" to "x", "sms_port" to "x", "call_name" to "x", "setting_value" to "x", "clicked_text" to "x", "button" to "x", "file_name" to "x", "clip_text" to "x", "item_ids" to t.id, "previous" to "$level", "level" to if (d.type == "stopwatch") "$level" else "${if (up) level + 1 else level - 1}"))
+                "webhook_topic" to "x", "webhook_server" to "https://ntfy.sh", "webhook_text" to "x", "intent_action" to "x", "shared_text" to "x", "macro_id" to "x", "group_id" to t.id, "item_id" to t.id, "mode" to "x", "sms_to" to "x", "sms_port" to "x", "call_name" to "x", "setting_value" to "x", "clicked_text" to "x", "button" to "x", "file_name" to "x", "clip_text" to "x", "item_ids" to t.id, "previous" to "$level", "level" to if (d.type == "stopwatch") "$level" else "${if (up) level + 1 else level - 1}"))
             assertTrue(d.type, Rules.matches(t, e))
         }
         for (d in Catalog.all.filter { it.kind == Kind.CONSTRAINT }) {
@@ -415,5 +415,75 @@ class CoreTest {
     @Test fun accessIsAskedOnlyWhenNeeded() {
         assertTrue(Catalog.accesses(Kind.ACTION, item("volume", "stream" to "music")).isEmpty())
         assertEquals(listOf(Access.DND), Catalog.accesses(Kind.ACTION, item("volume", "stream" to "ring")))
+    }
+
+    // --- 0.8.0 ---
+    private fun pixels(c: Array<BooleanArray>, k: Int): Triple<IntArray, Int, Int> { val n = (c.size + 8) * k; return Triple(IntArray(n * n) { i -> val x = i % n / k - 4; val y = i / n / k - 4; if (c.getOrNull(y)?.getOrNull(x) == true) -0x1000000 else -1 }, n, n) }
+    @Test fun qrCodeIsReadBack() {
+        for (t in listOf("https://ornek.com/?a=1", "Ğüşiöç ıİ", "7", "x".repeat(700))) { val (p, w, h) = pixels(QrCode.encode(t), 4); assertEquals(t, QrRead.read(p, w, h)) }
+        assertNull(QrRead.read(IntArray(90_000) { -1 }, 300, 300))
+    }
+    @Test fun damagedQrIsRepairedOrRefused() {
+        val c = QrCode.encode("Bir kısmı silinmiş karekod yine de okunmalı"); val v = (c.size - 17) / 4
+        for (y in 12..15) for (x in 12..15) c[y][x] = !c[y][x]
+        assertEquals("Bir kısmı silinmiş karekod yine de okunmalı", QrRead.text(c, v))
+        for (y in 9 until c.size) for (x in 9 until c.size) c[y][x] = true
+        assertTrue(runCatching { QrRead.text(c, v) }.isFailure)
+    }
+    private val claude = Ai.Config("claude", "https://api.anthropic.com/", "gizli-anahtar", "m")
+    @Test fun aiRequestsAndAnswers() {
+        val r = Ai.ask(claude, "selam \"x\"", "QUJD")
+        assertEquals("https://api.anthropic.com/v1/messages", r.url); assertEquals("gizli-anahtar", r.headers["x-api-key"]); assertFalse("gizli" in r.body); assertTrue("\"data\":\"QUJD\"" in r.body)
+        val o = Ai.Config("openai", "http://192.168.1.5:11434/v1", "", "m")
+        assertNull(Ai.problem(o)); assertEquals("http://192.168.1.5:11434/v1/chat/completions", Ai.ask(o, "a").url); assertTrue(Ai.ask(o, "a").headers.isEmpty())
+        assertNotNull(Ai.problem(Ai.Config("openai", "http://ornek.com/v1", "k", "m"))); assertNotNull(Ai.problem(Ai.Config("claude", Ai.CLAUDE, "", "m")))
+        assertEquals("ab", Ai.answer("claude", """{"stop_reason":"end_turn","content":[{"type":"thinking","thinking":""},{"type":"text","text":"a"},{"type":"text","text":"b"}]}"""))
+        assertEquals("a", Ai.answer("openai", """{"choices":[{"finish_reason":"stop","message":{"content":"a"}}]}"""))
+        for (bad in listOf("""{"stop_reason":"refusal","content":[]}""", """{"stop_reason":"max_tokens","content":[{"type":"text","text":"a"}]}""", "<html>", "{}")) assertTrue(bad, runCatching { Ai.answer("claude", bad) }.isFailure)
+        assertFalse("gizli-anahtar" in Ai.failure(401, """{"error":{"message":"bad key gizli-anahtar"}}""", "gizli-anahtar"))
+    }
+    @Test fun macroDescriptionHidesSecrets() {
+        val d = Ai.describe(Macro("Ev", triggers = listOf(item("http_request", "path" to "kapi", "key" to "cokgizli123"), item("webhook", "topic" to "gizlikonu1234567", "server" to "https://ntfy.sh")), actions = listOf(item("toast", "text" to "selam"))))
+        assertTrue("selam" in d); assertFalse("cokgizli123" in d); assertFalse("gizlikonu1234567" in d)
+    }
+    private val tools = listOf(Mcp.Tool("isik", "Işığı açar", listOf("oda")))
+    private fun mcp(body: String, vararg h: Pair<String, String>, method: String = "POST") = Mcp.handle(HttpRequest(method, "/mcp", emptyMap(), mapOf(*h), body), tools, "1")
+    @Test fun mcpCurrentVersion() {
+        val meta = """"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28"}"""
+        val v = "mcp-protocol-version" to "2026-07-28"
+        val list = mcp("""{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{$meta}}""", v, "mcp-method" to "tools/list")
+        assertEquals(200, list.status); assertTrue("\"resultType\":\"complete\"" in list.body); assertTrue("\"required\":[\"oda\"]" in list.body)
+        assertTrue("supportedVersions" in mcp("""{"id":1,"method":"server/discover","params":{$meta}}""", v, "mcp-method" to "server/discover").body)
+        val call = """{"id":"a","method":"tools/call","params":{"name":"isik","arguments":{"oda":"salon","fazla":"x"},$meta}}"""
+        val ok = mcp(call, v, "mcp-method" to "tools/call", "mcp-name" to "isik").call!!
+        assertEquals(mapOf("oda" to "salon"), ok.args); assertTrue("\"id\":\"a\"" in ok.finish("yandı", false)); assertTrue("\"isError\":true" in ok.finish("x", true))
+        val wrong = mcp(call, v, "mcp-method" to "tools/call", "mcp-name" to "baska"); assertEquals(400, wrong.status); assertTrue("-32020" in wrong.body); assertNull(wrong.call)
+        assertTrue("-32022" in mcp("""{"id":1,"method":"tools/list","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2099-01-01"}}}""", "mcp-protocol-version" to "2099-01-01", "mcp-method" to "tools/list").body)
+        assertEquals(404, mcp("""{"id":1,"method":"yok","params":{$meta}}""", v, "mcp-method" to "yok").status)
+    }
+    @Test fun mcpOlderVersionsAndRefusals() {
+        val init = mcp("""{"id":0,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}""")
+        assertTrue("\"protocolVersion\":\"2025-06-18\"" in init.body); assertFalse("resultType" in init.body)
+        val note = mcp("""{"method":"notifications/initialized"}"""); assertEquals(202, note.status); assertEquals("", note.body)
+        assertTrue("isik" in mcp("""{"id":1,"method":"tools/list"}""", "mcp-protocol-version" to "2025-06-18").body)
+        val missing = mcp("""{"id":2,"method":"tools/call","params":{"name":"isik","arguments":{}}}"""); assertNull(missing.call); assertTrue("\"isError\":true" in missing.body)
+        assertEquals(405, mcp("", method = "GET").status); assertEquals(403, mcp("{}", "origin" to "https://kotu.com").status); assertEquals(400, mcp("bozuk").status)
+    }
+    @Test fun webhookLinesAndTopics() {
+        val m = Ntfy.parse("""{"id":"a1","time":1767000000,"event":"message","topic":"t","title":"b","message":"kapı"}""")!!
+        assertEquals("kapı", m.text); assertEquals(1767000000L, m.time); assertNull(Ntfy.parse("""{"id":"x","time":1,"event":"keepalive"}""")); assertNull(Ntfy.parse("bozuk"))
+        val d = Catalog.find(Kind.TRIGGER, "webhook")!!
+        assertNotNull(Catalog.validate(d, mapOf("topic" to "kisa", "server" to "https://ntfy.sh"))); assertNotNull(Catalog.validate(d, mapOf("topic" to "a".repeat(20), "server" to "http://ntfy.sh")))
+        assertNull(Catalog.validate(d, mapOf("topic" to "a".repeat(20), "server" to "https://ntfy.sh")))
+        val t = item("webhook", "topic" to "a".repeat(20), "server" to "https://ntfy.sh/", "contains" to "KAPI")
+        fun e(topic: String, text: String) = Event("webhook", mapOf("webhook_server" to "https://ntfy.sh", "webhook_topic" to topic, "webhook_text" to text))
+        assertTrue(Rules.matches(t, e("a".repeat(20), "kapi aç"))); assertFalse(Rules.matches(t, e("b".repeat(20), "kapi"))); assertFalse(Rules.matches(t, e("a".repeat(20), "pencere")))
+    }
+    @Test fun scriptsAreNotFilledAndScreenAccessIsConditional() {
+        val got = mutableListOf<Item>()
+        val h = object : Host by FakeHost() { override suspend fun perform(action: Item): Map<String, String> { got += action; return emptyMap() } }
+        runBlocking { Runner.run(listOf(item("javascript", "script" to "return {battery}", "input" to "{battery}")), Event("test"), h) }
+        assertEquals("return {battery}", got[0]["script"]); assertEquals("15", got[0]["input"])
+        assertEquals(listOf(Access.ACCESSIBILITY), Catalog.accesses(Kind.ACTION, item("qr_read"))); assertTrue(Catalog.accesses(Kind.ACTION, item("qr_read", "uri" to "content://a")).isEmpty())
     }
 }

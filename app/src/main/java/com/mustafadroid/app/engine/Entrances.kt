@@ -26,6 +26,7 @@ class RunReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
             WIDGET -> Engine.fire(Event("widget"))
+            Asks.ACTION -> Asks.answered(intent)
             BUTTON -> intent.getStringExtra("macro")?.let { Engine.fire(Event("notification_button", mapOf("text" to it))) }
             MACRO -> intent.getStringExtra("macro")?.let { Engine.runNow(it, Event("button")) }
         }

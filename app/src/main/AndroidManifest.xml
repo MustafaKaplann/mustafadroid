@@ -55,6 +55,7 @@
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
+    <uses-permission android:name="android.permission.USE_FINGERPRINT" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
@@ -72,6 +73,15 @@
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
         <intent><action android:name="android.intent.action.CREATE_SHORTCUT" /></intent>
         <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.HOME" /></intent>
+        <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH" /></intent>
+        <intent><action android:name="android.speech.action.WEB_SEARCH" /></intent>
+        <intent><action android:name="android.intent.action.VOICE_COMMAND" /></intent>
+        <!-- Tasker ve Locale eklentileri -->
+        <intent><action android:name="com.twofortyfouram.locale.intent.action.EDIT_SETTING" /></intent>
+        <intent><action android:name="com.twofortyfouram.locale.intent.action.EDIT_CONDITION" /></intent>
+        <intent><action android:name="net.dinglisch.android.tasker.ACTION_EDIT_EVENT" /></intent>
+        <!-- Android Auto bağlantı durumu -->
+        <provider android:authorities="androidx.car.app.connection" />
     </queries>
 
     <application

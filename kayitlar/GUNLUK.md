@@ -150,3 +150,18 @@ Hepsi `C:\Users\Mustafa\mustafadroid-tools` altında; bilgisayardaki mevcut Node
 - **Kontroller:** 62/62 test, lint hatası yok; her parçanın kod karşılığı tarandı. Yardımcının imza denetimi testle doğrulandı.
 - **Yapılmadı:** 0.7.0 cihazda çalıştırılmadı. Yardımcı, hızlı ayar anahtarları ve gizli ayarlar en çok telefona bağlı parçalar; önce bunlar denenmeli.
 - SHA-256 `1b9a5c6ecd3bae0f396e260f1dbf8722e00b40ada253fca34fa4586d1d76b460`. Drive'daki `mustafadroid.apk` bu sürümle değiştirildi.
+
+### Sürüm 0.8.0 (05:48'de tamamlandı)
+- **Sayılar:** 119 tetikleyici, 208 eylem, 91 kısıt.
+- **Yapay zekâ:** soru sorma, özet, çeviri, yeniden yazma, düzeltme, resmi anlatma, resimdeki ve ekrandaki yazıyı okuma, sesi yazıya dökme, makroyu anlatma. Claude veya OpenAI uyumlu bir adres; anahtar, adres ve model Ayarlar'dan girilir. Hiçbir hesap açılmadı, hiçbir istek gönderilmedi.
+- **Karekod okuma:** kendi okuyucumuz, telefonda çalışır. OpenCV ile üretilen 139 resimde (133 karekod: düz, ters renkli, döndürülmüş, eğik ve gürültülü; 6 boş) hepsi doğru. Gerçek fotoğrafla denenmedi.
+- **JavaScript:** ağa ve dosyalara kapalı bir sayfada, süre sınırıyla.
+- **MCP:** bilgisayardaki yapay zekâ asistanı makroyu araç olarak çağırabilir. Güncel sürüm 2026-07-28 ve eski `initialize` düzeni; ikisi de yalnız birim testle denendi, gerçek bir asistanla denenmedi.
+- **İnternetten tetikleme:** ntfy konusu üzerinden, hesapsız; yanıt ayrı konuya yazılır. Satır biçimi ntfy.sh'in gerçek yanıtıyla karşılaştırıldı.
+- **Eklentiler:** Tasker/Locale eklentileri tetikleyici ve eylem olarak.
+- **Ek cihaz:** Android Auto, dok, iş profili, akıllı saat bağlantısı, Spotify, parmak iziyle kaydırma, katlanır ekran açısı, araba modu, bildirim LED'i, kenar ışığı, kamera halkası, düğmeli soru bildirimi.
+- **MacroDroid'den farklı olanlar:** Ekrandan ve resimden yazı okuma (OCR) internetten, kullanıcının anahtarıyla çalışır; çevrimdışısı için kütüphane indirmek gerekir. Saat bildirimi ve sorusu ayrı bir saat uygulamasıyla değil, telefonun bildirimi saatte göründüğü için çalışır.
+- **Yapılamayan (11):** Saatte çalışan uygulama isteyenler (AndroidWear tetikleyici ve eylem, WearOSComplicationClick, WearOsActivity, WearOsFallDetected, WearOsComplication, WearOsDashboard); dışarıya açık yolu olmayan GoogleAssistant ve SamsungRoutines; kütüphane isteyen Java; Android 11'de kaldırılan ImmersiveMode.
+- **Kontroller:** 70/70 test, lint hatası yok, her parçanın kod karşılığı tarandı.
+- **Yapılmadı:** 0.8.0 cihazda çalıştırılmadı.
+- SHA-256 `0e942ad18865872505abc4961a65bf5f7b957305fd2d55324ef5bba06c5a1e7a`. Drive'daki `mustafadroid.apk` bu sürümle değiştirildi.

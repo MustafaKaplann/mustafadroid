@@ -6,7 +6,7 @@ private const val SLOW = "Değişiklik yaklaşık 20 saniyede, telefon uykudayke
 private const val LIST_HINT = "Sonuç bir liste olur; \"Her biri için tekrarla\" ile gezebilirsin."
 private const val MEDIA_HINT = "Android arka planda kamera ve mikrofona izin vermediği için kısa süre bir ekran açılır. Android 10 ve sonrası gerekir."
 private val sensors = listOf("light" to "Işık (lüks)", "proximity" to "Yakınlık (cm)", "pressure" to "Basınç (hPa)", "magnetic" to "Manyetik alan (µT)", "acceleration" to "İvme (m/sn²)",
-    "humidity" to "Nem (%)", "temperature" to "Ortam sıcaklığı (°C)")
+    "humidity" to "Nem (%)", "temperature" to "Ortam sıcaklığı (°C)", "hinge" to "Katlanır ekran açısı (°)")
 private val sensor = Field("sensor", "Algılayıcı", FieldKind.CHOICE, "light", sensors)
 private val period = Field("period", "Dönem", FieldKind.CHOICE, "day", listOf("day" to "Bugün", "month" to "Bu ay"))
 private val table = Field("table", "Tablo", FieldKind.CHOICE, "system", listOf("system" to "System", "secure" to "Secure", "global" to "Global"))

@@ -84,7 +84,7 @@ object Rules {
             "boot", "shake", "tile", "widget", "app_started", "recents", "ip", "assistant" -> true
             "power", "screen", "headset", "internet", "usb", "dream", "hotspot", "vpn", "nfc", "airplane", "battery_saver", "gps", "dark", "orientation",
             "ringer", "dnd", "music", "flip", "proximity", "package", "camera", "torch", "mic", "activity", "network_type", "signal", "sim", "roaming", "data", "usb_tether",
-            "auto_rotate", "sync", "keyboard", "drawer", "overlay_text", "helper" -> t["state"] == d("state")
+            "auto_rotate", "sync", "keyboard", "drawer", "overlay_text", "helper", "dock", "android_auto", "work_profile", "watch", "spotify" -> t["state"] == d("state")
             "call" -> t["state"] == d("state") && (t["from"].isBlank() || sameSender(t["from"], d("call_number")) || d("call_name").contains(t["from"].trim(), ignoreCase = true))
             // Yalnız o tetikleyici için hesaplanan olaylar.
             "sleep", "weather" -> t.id == d("item_id")
@@ -115,7 +115,10 @@ object Rules {
             "file_opened", "share_file" -> d("file_name").contains(t["contains"].trim(), ignoreCase = true)
             "link_opened" -> t["code"].isNotBlank() && t["code"].trim() == d("code")
             // Yol ve anahtar sunucuda denetlenir; yalnız eşleşen tetikleyicilerin kimliği gelir.
-            "http_request" -> t.id in d("item_ids").split(',')
+            "http_request", "mcp" -> t.id in d("item_ids").split(',')
+            "webhook" -> t["topic"].trim() == d("webhook_topic") && t["server"].trim().trimEnd('/') == d("webhook_server") && "${d("webhook_title")}\n${d("webhook_text")}".contains(t["contains"].trim(), ignoreCase = true)
+            "plugin" -> t["plugin"] == d("plugin") && t["state"] == d("state")
+            "fingerprint" -> t["dir"] == d("dir")
             "clipboard" -> d("clip_text").contains(t["contains"].trim(), ignoreCase = true)
             "logcat" -> t["contains"] == d("contains")
             "overlay_click" -> t["what"] == d("what") && t["how"] == d("how")
@@ -222,7 +225,7 @@ object Rules {
             "cell" -> s.fact("cell:${c["cells"]}") == c["state"]
             "system_setting" -> s.fact("setting:${c["table"]}:${c["key"].trim()}")?.let { Runner.compare(it, c["op"], c["value"]) } ?: false
             "ip" -> s.fact("ip")?.let { it.startsWith(c["address"].trim()) == (c["state"] != "off") } ?: false
-            "ringing", "speakerphone", "launcher", "camera", "mic", "torch", "speaking", "proximity", "flip", "usb", "network_type", "signal", "roaming", "roaming_allowed", "data", "usb_tether",
+            "android_auto", "dock", "work_profile", "watch", "edge_light", "camera_ring", "ringing", "speakerphone", "launcher", "camera", "mic", "torch", "speaking", "proximity", "flip", "usb", "network_type", "signal", "roaming", "roaming_allowed", "data", "usb_tether",
             "hotspot", "location_mode", "drawer", "overlay_text", "tile", "ambient", "adb", "helper", "mobile", "vpn", "nfc", "keyboard", "auto_rotate", "sync",
             "internet", "airplane", "gps", "headphones", "battery_saver", "locked", "dark", "orientation", "ringer", "dnd", "music", "in_call" ->
                 s.fact(c.type) == c["state"]

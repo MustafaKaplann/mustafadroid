@@ -2,8 +2,29 @@ package com.mustafadroid.app.core
 
 /** Karekod üretir (ISO 18004, bayt kipi, M düzeyi hata düzeltme). Sonuç: true koyu kare. Kütüphane eklememek için burada. */
 object QrCode {
-    private val eccLen = intArrayOf(10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24, 28, 28, 26, 26, 26, 26, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28)
-    private val blocks = intArrayOf(1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10, 10, 11, 13, 14, 16, 17, 17, 18, 20, 21, 23, 25, 26, 28, 29, 31, 33, 35, 37, 38, 40, 43, 45, 47, 49)
+    /** Düzeltme düzeyi sırası L, M, Q, H; her satırda 40 sürüm. */
+    internal val eccLens = arrayOf(
+        intArrayOf(7, 10, 15, 20, 26, 18, 20, 24, 30, 18, 20, 24, 26, 30, 22, 24, 28, 30, 28, 28, 28, 28, 30, 30, 26, 28, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30),
+        intArrayOf(10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24, 28, 28, 26, 26, 26, 26, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28),
+        intArrayOf(13, 22, 18, 26, 18, 24, 18, 22, 20, 24, 28, 26, 24, 20, 30, 24, 28, 28, 26, 30, 28, 30, 30, 30, 30, 28, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30),
+        intArrayOf(17, 28, 22, 16, 22, 28, 26, 26, 24, 28, 24, 28, 22, 24, 24, 30, 28, 28, 26, 28, 30, 24, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30))
+    internal val blockCounts = arrayOf(
+        intArrayOf(1, 1, 1, 1, 1, 2, 2, 2, 2, 4, 4, 4, 4, 4, 6, 6, 6, 6, 7, 8, 8, 9, 9, 10, 12, 12, 12, 13, 14, 15, 16, 17, 18, 19, 19, 20, 21, 22, 24, 25),
+        intArrayOf(1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10, 10, 11, 13, 14, 16, 17, 17, 18, 20, 21, 23, 25, 26, 28, 29, 31, 33, 35, 37, 38, 40, 43, 45, 47, 49),
+        intArrayOf(1, 1, 2, 2, 4, 4, 6, 6, 8, 8, 8, 10, 12, 16, 12, 17, 16, 18, 21, 20, 23, 23, 25, 27, 29, 34, 34, 35, 38, 40, 43, 45, 48, 51, 53, 56, 59, 62, 65, 68),
+        intArrayOf(1, 1, 2, 4, 4, 4, 5, 6, 8, 8, 11, 11, 16, 16, 18, 16, 19, 21, 25, 25, 25, 34, 30, 32, 35, 37, 40, 42, 45, 48, 51, 54, 57, 60, 63, 66, 70, 74, 77, 81))
+    private val eccLen = eccLens[1]
+    private val blocks = blockCounts[1]
+
+    /** Beş bitlik biçim bilgisinin (düzey ve maske) karekoddaki 15 bitlik hâli. */
+    internal fun formatBits(d: Int): Int { var rem = d; repeat(10) { rem = (rem shl 1) xor ((rem ushr 9) * 0x537) }; return ((d shl 10) or rem) xor 0x5412 }
+
+    /** Çizimin tersi: karelerdeki kod sözcükleri. */
+    internal fun read(cells: Array<BooleanArray>, v: Int, mask: Int): IntArray {
+        val out = IntArray(rawCodewords(v))
+        Grid(v).walk(mask) { i, x, y, flip -> if (i < out.size * 8 && cells[y][x] != flip) out[i ushr 3] = out[i ushr 3] or (1 shl (7 - (i and 7))) }
+        return out
+    }
 
     private fun rawCodewords(v: Int): Int {
         var r = (16 * v + 128) * v + 64
@@ -72,6 +93,13 @@ object QrCode {
             for (i in at.indices) for (j in at.indices) if (!(i == 0 && j == 0 || i == 0 && j == at.lastIndex || i == at.lastIndex && j == 0))
                 for (dy in -2..2) for (dx in -2..2) set(at[i] + dx, at[j] + dy, maxOf(kotlin.math.abs(dx), kotlin.math.abs(dy)) != 1)
             format(mask); version()
+            fill(mask) { i, x, y, flip -> cells[y][x] = (i < words.size * 8 && (words[i ushr 3] ushr (7 - (i and 7))) and 1 == 1) != flip }
+        }
+
+        /** Veri karelerini sırasıyla dolaşır. */
+        fun walk(mask: Int, visit: (i: Int, x: Int, y: Int, flip: Boolean) -> Unit) { draw(IntArray(0), mask); fill(mask, visit) }
+
+        private fun fill(mask: Int, visit: (i: Int, x: Int, y: Int, flip: Boolean) -> Unit) {
             var i = 0
             var right = size - 1
             while (right >= 1) {
@@ -80,13 +108,11 @@ object QrCode {
                     val x = right - j
                     val y = if ((right + 1) and 2 == 0) size - 1 - vert else vert
                     if (fixed[y][x]) continue
-                    val bit = i < words.size * 8 && (words[i ushr 3] ushr (7 - (i and 7))) and 1 == 1
-                    i++
                     val flip = when (mask) {
                         0 -> (x + y) % 2 == 0; 1 -> y % 2 == 0; 2 -> x % 3 == 0; 3 -> (x + y) % 3 == 0; 4 -> (x / 3 + y / 2) % 2 == 0
                         5 -> x * y % 2 + x * y % 3 == 0; 6 -> (x * y % 2 + x * y % 3) % 2 == 0; else -> ((x + y) % 2 + x * y % 3) % 2 == 0
                     }
-                    cells[y][x] = bit != flip
+                    visit(i++, x, y, flip)
                 }
                 right -= 2
             }
@@ -100,9 +126,7 @@ object QrCode {
         }
 
         private fun format(mask: Int) {
-            var rem = mask // M düzeyinin biçim biti 0
-            repeat(10) { rem = (rem shl 1) xor ((rem ushr 9) * 0x537) }
-            val bits = ((mask shl 10) or rem) xor 0x5412
+            val bits = formatBits(mask) // M düzeyinin biçim biti 0
             fun b(i: Int) = (bits ushr i) and 1 == 1
             for (i in 0..5) set(8, i, b(i))
             set(8, 7, b(6)); set(8, 8, b(7)); set(7, 8, b(8))
