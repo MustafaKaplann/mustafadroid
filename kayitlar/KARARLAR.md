@@ -84,3 +84,10 @@ Her karar: ne seçildi, neden, kim karar verdi. Değişen karar silinmez; yeni k
 ## K-018 · Hazır makrolar (2026-12-30)
 - **Karar veren:** Sayı ve seçim Claude'da (Mustafa bıraktı).
 - **Karar:** 10 makro. Ölçü: günlük bir derdi çözsün, yeni kütüphane istemesin, telefonda kendiliğinden çalışmaya başlamasın. Uzun süreler telefon uyusa da kaçmasın diye kronometre tetikleyicisiyle sayılıyor (uyku zamanlayıcısı hariç; müzik çalarken telefon zaten uyanık).
+
+## K-019 · Metro hattı tasarımı (2026-12-30)
+- **Karar veren:** Claude; Mustafa tasarımı tamamen bıraktı.
+- **Karar:** Makro bir hat, parçalar durak olarak gösterilir. Tür hem renk hem biçimle ayrılır (daire, içi boş daire, köşeli durak); böylece renk körlüğünde de okunur. Sarı bir süs rengi değildir: açık, seçili, çalışan ve tabeladaki saatler dışında kullanılmaz.
+- **Yazı tipleri:** Başlıkta National Park, metinde Barlow. İkisi de SIL Open Font License 1.1; lisans metinleri `app/src/main/assets/lisanslar` içinde, uygulamada Ayarlar'ın altında anılır.
+- **İkonlar:** Hazır paket yerine kendi çizimimiz (`ui/Icons.kt`).
+- **Reddedilen:** Telefonun duvar kâğıdından renk alma (Material You); tür renkleri anlam taşıdığı için sabit kalmalı.

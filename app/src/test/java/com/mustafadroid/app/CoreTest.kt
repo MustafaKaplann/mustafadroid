@@ -564,4 +564,8 @@ class CoreTest {
         assertEquals("return {battery}", got[0]["script"]); assertEquals("15", got[0]["input"])
         assertEquals(listOf(Access.ACCESSIBILITY), Catalog.accesses(Kind.ACTION, item("qr_read"))); assertTrue(Catalog.accesses(Kind.ACTION, item("qr_read", "uri" to "content://a")).isEmpty())
     }
+    @Test fun summaryShowsUnits() {
+        assertEquals("50 saniye", Catalog.summary(Kind.ACTION, item("wait", "seconds" to "50")))
+        assertEquals("{v=sure}", Catalog.summary(Kind.ACTION, item("wait", "seconds" to "{v=sure}")))
+    }
 }

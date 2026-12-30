@@ -1,62 +1,156 @@
 package com.mustafadroid.app.ui
 
-import kotlinx.coroutines.launch
-import com.mustafadroid.app.engine.HelperClient
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.rememberScrollState
 import android.content.Context
 import android.content.Intent
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.mustafadroid.app.core.*
 import com.mustafadroid.app.engine.Accesses
 import com.mustafadroid.app.engine.Engine
+import com.mustafadroid.app.engine.HelperClient
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val light = lightColorScheme(
-    primary = Color(0xFF2C4A7C), secondaryContainer = Color(0xFFD9E3F6), onSecondaryContainer = Color(0xFF12233F),
-    primaryContainer = Color(0xFFD9E3F6), onPrimaryContainer = Color(0xFF12233F), background = Color(0xFFF6F7FA), surface = Color(0xFFF6F7FA))
-private val dark = darkColorScheme(
-    primary = Color(0xFFA9C4F5), secondaryContainer = Color(0xFF2A3B5C), onSecondaryContainer = Color(0xFFDCE6FA),
-    primaryContainer = Color(0xFF2A3B5C), onPrimaryContainer = Color(0xFFDCE6FA), background = Color(0xFF10141C), surface = Color(0xFF10141C))
+/** Tam ekran katman. Ayrı pencere değildir; klavye ve çentik payları ana ekranla aynıdır. */
+private class Layer(val content: @Composable () -> Unit) { val shown = MutableTransitionState(false).apply { targetState = true } }
+private val LocalLayers = staticCompositionLocalOf<SnapshotStateList<Layer>> { error("katman yok") }
 
 @Composable
-fun AppTheme(content: @Composable () -> Unit) = MaterialTheme(if (isDark()) dark else light) {
-    Surface(color = MaterialTheme.colorScheme.background, content = content)
-}
-
-/** Uygulama ayarındaki tema; seçilmemişse telefonunki. */
-@Composable
-fun isDark(): Boolean {
-    val settings by Engine.store.settings.collectAsStateWithLifecycle()
-    return when (settings["theme"]) { "dark" -> true; "light" -> false; else -> isSystemInDarkTheme() }
-}
-
-@Composable
-fun Kind.color(): Color {
-    val dark = isDark()
-    return when (this) {
-        Kind.TRIGGER -> if (dark) Color(0xFFFF9C91) else Color(0xFFB3261E)
-        Kind.ACTION -> if (dark) Color(0xFF9CC5FF) else Color(0xFF1B5FAE)
-        Kind.ELEMENT -> MaterialTheme.colorScheme.primary
-        Kind.CONSTRAINT -> if (dark) Color(0xFF8FDBAE) else Color(0xFF1E6B3C)
+internal fun LayerHost(content: @Composable () -> Unit) {
+    val layers = remember { mutableStateListOf<Layer>() }
+    // Alttaki ekran okuyuculara kapanır; yoksa görünmeyen düğmeler okunur.
+    fun under(i: Int) = if (i < layers.size) Modifier.clearAndSetSemantics {} else Modifier
+    CompositionLocalProvider(LocalLayers provides layers) {
+        Box(Modifier.fillMaxSize()) {
+            Box(under(0)) { content() }
+            layers.forEachIndexed { i, layer ->
+                key(i) { AnimatedVisibility(layer.shown, under(i + 1), enter = fadeIn() + slideInVertically { it / 8 }) { Surface(Modifier.fillMaxSize(), color = palette.ground) { layer.content() } } }
+            }
+        }
     }
+}
+
+@Composable
+fun FullScreen(onBack: () -> Unit, content: @Composable () -> Unit) {
+    val layers = LocalLayers.current
+    val latest by rememberUpdatedState(content)
+    val back by rememberUpdatedState(onBack)
+    val focus = LocalFocusManager.current
+    DisposableEffect(Unit) {
+        focus.clearFocus() // Alttaki yazı kutusunun klavyesi üstte açık kalmasın.
+        val layer = Layer { BackHandler { back() }; latest() }
+        layers += layer
+        onDispose { layers -= layer }
+    }
+}
+
+/** Her ekranın üstündeki koyu tabela. */
+@Composable
+fun SignBar(title: String, onBack: (() -> Unit)? = null, below: (@Composable ColumnScope.() -> Unit)? = null, actions: @Composable RowScope.() -> Unit = {}) {
+    CompositionLocalProvider(LocalContentColor provides palette.onPanel) {
+        Column(Modifier.fillMaxWidth().background(palette.panel).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = if (onBack != null) 6.dp else 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (onBack != null) GlyphButton(Glyph.BACK, "Geri", onBack)
+                Text(title, Modifier.weight(1f).padding(vertical = 10.dp).semantics { heading() }, style = if (onBack == null) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                actions()
+            }
+            below?.invoke(this)
+        }
+    }
+}
+
+@Composable
+fun GlyphButton(glyph: Glyph, label: String, onClick: () -> Unit) = IconButton(onClick) { Icon(glyph.vector, label, Modifier.size(24.dp)) }
+
+/** Sarı lamba: açıkken yanar. */
+@Composable
+fun Lamp(on: Boolean, lit: Boolean = true, onChange: (Boolean) -> Unit) = Switch(on, onChange, colors = SwitchDefaults.colors(
+    checkedTrackColor = if (lit) palette.lamp else palette.off, checkedThumbColor = if (lit) palette.onLamp else palette.surface, uncheckedTrackColor = palette.sunken, uncheckedThumbColor = palette.muted, uncheckedBorderColor = palette.off))
+
+/** Beyaz yüzey; dokunulabilir satırların zemini. */
+@Composable
+fun Panel(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, radius: Dp = 20.dp, content: @Composable ColumnScope.() -> Unit) =
+    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(radius)).background(palette.surface).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier), content = content)
+
+@Composable
+fun Input(
+    value: String, onChange: (String) -> Unit, label: String, modifier: Modifier = Modifier, singleLine: Boolean = true, maxLines: Int = if (singleLine) 1 else 12, enabled: Boolean = true,
+    keyboard: KeyboardOptions = KeyboardOptions.Default, hide: VisualTransformation = VisualTransformation.None, trailing: (@Composable () -> Unit)? = null,
+) = OutlinedTextField(value, onChange, modifier.fillMaxWidth(), enabled, label = { Text(label) }, singleLine = singleLine, maxLines = maxLines, keyboardOptions = keyboard, visualTransformation = hide, trailingIcon = trailing,
+    shape = MaterialTheme.shapes.medium, colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent, disabledContainerColor = Color.Transparent, focusedBorderColor = palette.ink, unfocusedBorderColor = palette.off))
+
+/** Arama kutusu; [onSign] tabelanın içindeyken doğrudur. */
+@Composable
+fun SearchField(query: String, hint: String, modifier: Modifier = Modifier, onSign: Boolean = true, onChange: (String) -> Unit) = TextField(query, onChange, modifier.then(if (onSign) Modifier.padding(16.dp, 0.dp, 16.dp, 14.dp) else Modifier).fillMaxWidth(),
+    placeholder = { Text(hint) }, singleLine = true, shape = MaterialTheme.shapes.medium,
+    leadingIcon = { Icon(Glyph.SEARCH.vector, null, Modifier.size(22.dp)) },
+    trailingIcon = if (query.isEmpty()) null else ({ GlyphButton(Glyph.CLOSE, "Aramayı temizle") { onChange("") } }),
+    colors = searchColors(if (onSign) palette.onPanel.copy(alpha = 0.12f) else palette.sunken, if (onSign) palette.onPanel else palette.ink, if (onSign) palette.onPanelMuted else palette.muted))
+
+@Composable
+private fun searchColors(box: Color, ink: Color, faint: Color) = TextFieldDefaults.colors(
+    focusedContainerColor = box, unfocusedContainerColor = box, focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
+    focusedTextColor = ink, unfocusedTextColor = ink, cursorColor = ink, focusedPlaceholderColor = faint, unfocusedPlaceholderColor = faint,
+    focusedLeadingIconColor = faint, unfocusedLeadingIconColor = faint, focusedTrailingIconColor = ink, unfocusedTrailingIconColor = ink)
+
+/** Çerçeveli ikinci düğme; Material varsayılanı soluk olduğundan kapalı sanılıyordu. */
+@Composable
+fun SideButton(onClick: () -> Unit, content: @Composable RowScope.() -> Unit) = OutlinedButton(onClick, border = androidx.compose.foundation.BorderStroke(1.5.dp, palette.off), colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.ink), content = content)
+
+@Composable
+fun Chip(text: String, selected: Boolean, onClick: () -> Unit) = FilterChip(selected, onClick, { Text(text, Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.labelLarge) }, shape = MaterialTheme.shapes.small,
+    colors = FilterChipDefaults.filterChipColors(containerColor = palette.surface, labelColor = palette.ink, selectedContainerColor = palette.lamp, selectedLabelColor = palette.onLamp),
+    border = FilterChipDefaults.filterChipBorder(true, selected, borderColor = palette.off, selectedBorderColor = Color.Transparent))
+
+/** Boş ekran: ne olduğu ve ne yapılacağı. */
+@Composable
+fun Empty(glyph: Glyph, title: String, text: String, action: (@Composable () -> Unit)? = null) = Column(Modifier.fillMaxWidth().padding(24.dp, 48.dp), Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally) {
+    Icon(glyph.vector, null, Modifier.size(44.dp), tint = palette.off)
+    Text(title, style = MaterialTheme.typography.titleLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+    Text(text, color = palette.muted, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+    if (action != null) Box(Modifier.padding(top = 8.dp)) { action() }
 }
 
 fun Context.open(i: Intent) {
@@ -133,53 +227,82 @@ fun rememberApps(): Map<String, String> {
     return apps
 }
 
+/** Uygulamanın kendi simgesi. */
 @Composable
-fun <T> ListDialog(
+fun AppIcon(pkg: String, size: Dp = 40.dp) {
+    val pm = LocalContext.current.packageManager
+    val icon by produceState<ImageBitmap?>(null, pkg) { value = withContext(Dispatchers.IO) { runCatching { pm.getApplicationIcon(pkg).toBitmap(120, 120).asImageBitmap() }.getOrNull() } }
+    Box(Modifier.size(size)) { icon?.let { Image(it, null, Modifier.fillMaxSize()) } ?: Icon(Glyph.APP.vector, null, Modifier.fillMaxSize().padding(6.dp), tint = palette.off) }
+}
+
+/** Listeden seçme ekranı. [tiles] doğruysa önce gruplar kutucuk olarak gelir; arama hepsinde birden arar. */
+@Composable
+fun <T> PickScreen(
     title: String, list: List<T>, label: (T) -> String, onDismiss: () -> Unit,
-    group: (T) -> String = { "" }, detail: (T) -> String = { "" }, onPick: (T) -> Unit,
+    group: (T) -> String = { "" }, detail: (T) -> String = { "" }, icon: (@Composable (T) -> Unit)? = null, kind: Kind = Kind.ACTION, tiles: Boolean = false, onPick: (T) -> Unit,
 ) {
-    var query by remember { mutableStateOf("") }
-    val shown = list.filter { label(it).contains(query.trim(), ignoreCase = true) || group(it).contains(query.trim(), ignoreCase = true) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            Column {
-                OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Ara") }, singleLine = true)
-                LazyColumn(Modifier.heightIn(max = 460.dp)) {
-                    shown.groupBy(group).forEach { (name, members) ->
-                        if (name.isNotEmpty()) item {
-                            Text(name, Modifier.padding(top = 16.dp, bottom = 4.dp), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+    var query by rememberSaveable { mutableStateOf("") }
+    var opened by rememberSaveable { mutableStateOf<String?>(null) }
+    val back = { if (opened != null && query.isBlank()) opened = null else onDismiss() }
+    FullScreen(back) {
+        Column(Modifier.fillMaxSize().imePadding()) {
+            SignBar(if (query.isBlank()) opened ?: title else title, back, { SearchField(query, if (opened == null) "${list.size} seçenekte ara" else "Tüm seçeneklerde ara") { query = it } })
+            val grouped = remember(list) { list.groupBy(group) }
+            val foot = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 16.dp
+            if (tiles && query.isBlank() && opened == null) LazyVerticalGrid(GridCells.Adaptive(150.dp), contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, foot), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(grouped.toList(), key = { it.first }) { (name, members) ->
+                    Panel(Modifier.heightIn(min = 118.dp), { opened = name }) {
+                        Column(Modifier.padding(14.dp), Arrangement.spacedBy(10.dp)) {
+                            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) { Station(kind, groupGlyph(name), 38.dp); Text("${members.size}", color = palette.muted, style = MaterialTheme.typography.labelLarge) }
+                            Text(name, style = MaterialTheme.typography.titleSmall)
                         }
-                        items(members) {
-                            Column(Modifier.fillMaxWidth().clickable { onPick(it) }.padding(vertical = 12.dp)) {
-                                Text(label(it), style = MaterialTheme.typography.bodyLarge)
-                                detail(it).takeIf { d -> d.isNotEmpty() }?.let { d -> Text(d, style = MaterialTheme.typography.bodySmall) }
+                    }
+                }
+            } else LazyColumn(contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, foot), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                val q = query.trim()
+                val shown = if (q.isEmpty()) opened?.let { grouped[it] } ?: list else list.filter { label(it).contains(q, ignoreCase = true) || group(it).contains(q, ignoreCase = true) }
+                shown.groupBy(group).forEach { (name, members) ->
+                    if (name.isNotEmpty() && (opened == null || q.isNotEmpty())) item { Text(name, Modifier.padding(4.dp, 14.dp, 4.dp, 4.dp).semantics { heading() }, style = MaterialTheme.typography.titleSmall) }
+                    items(members) {
+                        Panel(onClick = { onPick(it) }, radius = 16.dp) {
+                            Row(Modifier.padding(12.dp).heightIn(min = 36.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                                icon?.invoke(it)
+                                Column {
+                                    Text(label(it), style = MaterialTheme.typography.bodyLarge)
+                                    detail(it).takeIf { d -> d.isNotEmpty() }?.let { d -> Text(d, color = palette.muted, style = MaterialTheme.typography.bodySmall) }
+                                }
                             }
                         }
                     }
-                    if (shown.isEmpty()) item { Text("Sonuç yok.", Modifier.padding(vertical = 16.dp)) }
                 }
+                if (shown.isEmpty()) item { Empty(Glyph.SEARCH, "Sonuç yok", if (q.isEmpty()) "Burada seçilecek bir şey bulunamadı." else "Daha kısa bir sözcükle dene.") }
             }
-        },
-        confirmButton = { TextButton(onDismiss) { Text("Vazgeç") } },
-    )
+        }
+    }
 }
+
+/** Tetikleyici, eylem veya kısıt seçme ekranı. */
+@Composable
+fun PartPicker(kind: Kind, defs: List<Def>, onDismiss: () -> Unit, onPick: (Def) -> Unit) =
+    PickScreen(when (kind) { Kind.TRIGGER -> "Tetikleyici seç"; Kind.ACTION -> "Eylem seç"; Kind.CONSTRAINT -> "Kısıt seç"; Kind.ELEMENT -> "Ekran öğesi seç" }, defs, { it.title }, onDismiss,
+        group = { it.group }, icon = { Station(kind, glyph(kind, it.type), 36.dp) }, kind = kind, tiles = kind != Kind.ELEMENT, onPick = onPick)
 
 @Composable
 fun Confirm(text: String, yes: String, onDismiss: () -> Unit, onYes: () -> Unit) {
-    AlertDialog(onDismissRequest = onDismiss, text = { Text(text) },
-        confirmButton = { TextButton(onYes) { Text(yes) } }, dismissButton = { TextButton(onDismiss) { Text("Vazgeç") } })
+    AlertDialog(onDismissRequest = onDismiss, text = { Text(text, style = MaterialTheme.typography.bodyLarge) },
+        confirmButton = { TextButton(onYes) { Text(yes, color = palette.error) } }, dismissButton = { TextButton(onDismiss) { Text("Vazgeç") } })
 }
+
+class Entry(val title: String, val glyph: Glyph, val run: () -> Unit)
 
 /** Üç noktalı menü. */
 @Composable
-fun MoreMenu(entries: List<Pair<String, () -> Unit>>) {
+fun MoreMenu(entries: List<Entry>) {
     var open by remember { mutableStateOf(false) }
     Box {
-        TextButton(onClick = { open = true }) { Text("⋮", style = MaterialTheme.typography.titleLarge) }
-        DropdownMenu(open, { open = false }) {
-            entries.forEach { (title, run) -> DropdownMenuItem({ Text(title) }, { open = false; run() }) }
+        GlyphButton(Glyph.MORE, "Seçenekler") { open = true }
+        DropdownMenu(open, { open = false }, shape = MaterialTheme.shapes.medium, containerColor = if (isDark()) palette.sunken else palette.surface) {
+            entries.forEach { e -> DropdownMenuItem({ Text(e.title, style = MaterialTheme.typography.bodyLarge) }, { open = false; e.run() }, leadingIcon = { Icon(e.glyph.vector, null, Modifier.size(20.dp)) }) }
         }
     }
 }

@@ -198,3 +198,23 @@ Hepsi `C:\Users\Mustafa\mustafadroid-tools` altında; bilgisayardaki mevcut Node
 - **Kontroller:** 85/85 test (7'si yeni makroları sahte olaylarla baştan sona çalıştırıyor), lint hatası yok, her parçanın kod karşılığı tarandı.
 - **Yapılmadı:** 0.11.0 cihazda çalıştırılmadı.
 - SHA-256 `90e641fefc36a6745a9d21c24bfaa5a5aeb7520b2c86697a1b382142481d73c9`. Drive'daki `mustafadroid.apk` bu sürümle değiştirildi.
+
+### CLAUDE.md koda göre güncellendi (2026-12-30)
+- Dosya 0.3.0 dönemini anlatıyordu. Saat modülü, `ortak/`, eylem sınıflarının sırası, iç içe parçalar, alarm yolu, bilgisayar yardımcısı, dışa açık girişler ve kütüphane izni eklendi; "tek modül" ve K-010 hedefi düzeltildi.
+- Kod değişmedi. Tek test komutu çalıştırıldı ve geçti; tam kontrol çalıştırılmadı.
+
+### Sürüm 0.12.0: sıfırdan tasarım (2026-12-30, 07:12'de tamamlandı)
+- **İstek (Mustafa):** Uygulamanın tasarımı sıfırdan yapılsın; tasarım ve yaratıcılık tamamen Claude'da. Gemini (Antigravity CLI) ve alt ajan kullanımına izin verdi.
+- **Fikir:** Makro bir metro hattı (K-019). Tetikleyici kırmızı daire, kısıt içi boş yeşil daire, eylem mavi köşeli durak. Sarı yalnız açık, seçili veya çalışan şeyde kullanılır; tabeladaki saatler de sarıdır.
+- **Ana ekran:** Üstte "kalkış tabelası": kaç makro açık, şu an çalışan ve sıradaki zamanlı makrolar. Her kartta makronun küçük hattı; çalışırken üstünden sarı bir tren geçer. Hepsi durdurulunca kartlar söner.
+- **Düzenleyici:** Tetikleyiciler, kısıtlar ve eylemler çalışma sırasıyla tek bir dikey hatta. Eğer, tekrar ve grup içleri yan hatta ayrılır. Hata iletisi üstte sabit durur; önceden liste kaydırılmışken görünmezdi.
+- **Seçme ve ayar ekranları:** Parçalar grup kutucuklarında, arama ile. Ayar formu tam ekran; yüzde için kaydırıcı, saat ve tarih için seçici, günler için daireler.
+- **Diğer:** Değişkenler ve Günlük temizlemede onay, günlükte güne göre gruplama ve hata süzgeci, izinlerde "makroların bunları bekliyor" bölümü, yeni uygulama simgesi, açık ve koyu tema.
+- **İkonlar:** 158 ikon kendimiz çizdik (K-002); kataloğun 431 parçasının hepsinin karşılığı var. İkonları bir alt ajan çizdi, ekranda kontrol edildi.
+- **İndirme yok:** Yazı tipleri bilgisayarda zaten vardı; yeni kütüphane eklenmedi, derleme `--offline`.
+- **Kod:** `Dialogs` yaklaşımı yerine aynı pencerede tam ekran katmanlar. `Engine.live` çalışan makroları bildirir. Kart özetinde birim yazar ("50 saniye").
+- **Yolda düzeltilenler:** Durum çubuğu boşluğunun iki kez eklenmesi, büyük yazı boyutunda saatlerin kırpılması ("07:3"), tek eylemi "Bekle" olan makronun özetinde eylemin görünmemesi, durdurulmuşken anahtarların sarı kalması.
+- **Kontroller:** 86/86 test, lint hatası yok. LDPlayer emülatöründe (Android 9) gezildi: bütün sekmeler, seçme ve ayar ekranları, makro kurma, kaydetme, çalıştırma, parça devre dışı bırakma, iki tema, 1,3 kat yazı, yatay ekran. Çökme görülmedi.
+- **Denenmedi:** Mustafa'nın telefonu ve Android 10 sonrası. Ekran üstü pencere, metin baloncuğu ve sahne renkleri değişti ama ekranda görülmedi. Tarih seçici, eklenti, resim ve harita alanları tek tek açılmadı. Saat uygulamasının görünümü değişmedi.
+- **Not:** LDPlayer, kurulumdan hemen sonra açılan uygulamayı bir kez kendisi kapattı (günlükte "remove task"); uygulama çökmesi değildi.
+- SHA-256 `37a6e76f96dace1e6a6e4dd80a9628ee0ce8c187afaad6cb146b59d5b8a0cdb0`. İmza 0.11.0 ile aynı.

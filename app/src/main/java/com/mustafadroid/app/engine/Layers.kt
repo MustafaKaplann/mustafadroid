@@ -5,6 +5,7 @@ import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.ActivityInfo
+import android.content.res.ColorStateList
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ImageDecoder
@@ -13,6 +14,7 @@ import android.graphics.PixelFormat
 import android.graphics.drawable.AnimatedImageDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Handler
@@ -62,7 +64,7 @@ class Layers(private val context: Context) {
 
     suspend fun hide(key: String) = withContext(Dispatchers.Main) { drop(key) }
 
-    private fun card(radius: Int = 16) = GradientDrawable().apply { setColor(0xFF1F2A44.toInt()); cornerRadius = dp(radius).toFloat() }
+    private fun card(radius: Int = 16) = GradientDrawable().apply { setColor(0xFF2A1F3D.toInt()); cornerRadius = dp(radius).toFloat() }
     private fun label(text: String, size: Float) = TextView(context).apply { this.text = text; textSize = size; setTextColor(Color.WHITE) }
 
     // --- Kendi ekranlarımız ---
@@ -108,7 +110,8 @@ class Layers(private val context: Context) {
         val now = Engine.store.vars.value[i["var"].trim()].orEmpty()
         return when (i.type) {
             "button" -> Button(context).apply {
-                text = i["text"]; isAllCaps = false
+                text = i["text"]; isAllCaps = false; setTextColor(0xFF2A1F3D.toInt()); textSize = 16f
+                background = RippleDrawable(ColorStateList.valueOf(0x332A1F3D), GradientDrawable().apply { setColor(0xFFFFC42E.toInt()); cornerRadius = dp(16).toFloat() }, null)
                 setOnClickListener {
                     Engine.fire(Event("scene", mapOf("name" to key.removePrefix(SCENE), "what" to "button", "button" to i["text"])))
                     if (i["close"] == "yes") drop(key)

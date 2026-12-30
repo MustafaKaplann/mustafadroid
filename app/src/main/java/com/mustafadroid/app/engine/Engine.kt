@@ -36,6 +36,9 @@ object Engine {
     private val guard = LoopGuard()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val running = ConcurrentHashMap<String, Job>()
+    private val _live = MutableStateFlow(emptySet<String>())
+    /** Şu an çalışan makroların kimlikleri; ekranda göstermek için. */
+    val live = _live.asStateFlow()
 
     /** Bir olayı bekleyen makrolar. */
     private class Waiter(val items: List<Item>) { val done = CompletableDeferred<Map<String, String>>() }
@@ -274,8 +277,10 @@ object Engine {
         if (store.macros.value.any { it.id == macro.id }) store.setLastRun(macro.id, System.currentTimeMillis())
         job.invokeOnCompletion { cause ->
             running.remove(macro.id, job)
+            _live.update { it - macro.id }
             if (cause == null) fire(Event("macro_finished", mapOf("macro_id" to macro.id)))
         }
+        _live.update { it + macro.id }
         job.start()
         return job
     }

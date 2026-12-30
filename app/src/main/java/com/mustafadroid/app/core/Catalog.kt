@@ -397,9 +397,15 @@ object Catalog {
                 f.kind == FieldKind.ITEMS -> Nested.decode(v).joinToString(" + ") { find(f.of, it.type)?.title ?: it.type }
                 f.kind == FieldKind.TRIGGER_TYPE -> find(Kind.TRIGGER, v)?.title ?: v
                 f.kind == FieldKind.APP || f.kind == FieldKind.MACRO -> name(f.kind, v)
-                else -> v
+                else -> unit(f.label, v)
             }
         }.joinToString(" · ")
+    }
+
+    /** Etiketin sonundaki birimi sayıya ekler: "Süre (saniye)" ve 50 → "50 saniye". */
+    private fun unit(label: String, v: String): String {
+        val u = Regex("\\((saniye|metre|%)\\)$").find(label)?.groupValues?.get(1) ?: return v
+        return if (v.toDoubleOrNull() == null) v else if (u == "%") "%$v" else "$v $u"
     }
 
     val dayNames = listOf("Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz")

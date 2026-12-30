@@ -140,7 +140,7 @@ class ScreenActions(private val context: Context, private val device: DeviceActi
     private fun chart(v: List<Double>, bars: Boolean, title: String): Bitmap {
         val b = Bitmap.createBitmap(1080, 640, Bitmap.Config.ARGB_8888)
         val c = Canvas(b).apply { drawColor(Color.WHITE) }
-        val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF33415C.toInt(); textSize = 32f }
+        val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF675C7C.toInt(); textSize = 32f }
         if (title.isNotBlank()) c.drawText(title, 40f, 56f, text.apply { textSize = 40f }).also { text.textSize = 32f }
         // Sütunlar sıfırdan başlamalı; yoksa farklar olduğundan büyük görünür.
         val low = if (bars) minOf(0.0, v.min()) else v.min()
@@ -148,9 +148,9 @@ class ScreenActions(private val context: Context, private val device: DeviceActi
         val left = 150f; val right = 1040f; val top = 100f; val bottom = 580f
         fun y(d: Double) = (bottom - (d - low) / (high - low) * (bottom - top)).toFloat()
         fun short(d: Double) = java.math.BigDecimal(d).setScale(2, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
-        val grid = Paint().apply { color = 0xFFD9DFEA.toInt(); strokeWidth = 2f }
+        val grid = Paint().apply { color = 0xFFDED9EB.toInt(); strokeWidth = 2f }
         for (i in 0..4) { val d = low + (high - low) * i / 4; c.drawLine(left, y(d), right, y(d), grid); c.drawText(short(d), 16f, y(d) + 10, text) }
-        val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF3E8EF7.toInt(); strokeWidth = 6f; strokeCap = Paint.Cap.ROUND }
+        val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF1F5FD6.toInt(); strokeWidth = 6f; strokeCap = Paint.Cap.ROUND }
         val step = (right - left) / if (bars) v.size else maxOf(1, v.size - 1)
         if (bars) v.forEachIndexed { i, d -> c.drawRect(left + step * (i + 0.15f), minOf(y(d), y(0.0)), left + step * (i + 0.85f), maxOf(y(d), y(0.0)), ink) }
         else { v.zipWithNext().forEachIndexed { i, (p, q) -> c.drawLine(left + step * i, y(p), left + step * (i + 1), y(q), ink) }; if (v.size <= 40) v.forEachIndexed { i, d -> c.drawCircle(left + step * i, y(d), 8f, ink) } }

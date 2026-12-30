@@ -25,3 +25,9 @@ Her inceleme: neye bakıldı, ne bulundu, ne görülemedi.
 - **Yapı:** makro = tetikleyici listesi (herhangi biri yeter) + düz eylem listesi (eğer/tekrar açma-kapama eylemleriyle) + kısıtlar. Değişkenler makroya özel veya genel olabiliyor. Kaynak: uygulamadaki `macrodroid-full-llm-schema.yaml`.
 - **Reklam ve analiz bileşenleri:** ByteDance, Yandex, AppMetrica, InMobi, Facebook, Google/Firebase. Bizim uygulamada hiçbiri yok.
 - **İncelenmeyen:** yöntem gövdeleri, ekran görünümleri, yerel kütüphaneler ve çalışma anındaki davranış.
+
+## I-005 · Yeni tasarımın Gemini ile eleştirisi (2026-12-30)
+- **Araç:** Antigravity CLI, `gemini-4-neon-high`, salt okuma. Altı ekran görüntüsü gösterildi (örnek makrolar, kişisel veri yok). İlk çağrı boş döndü, ikincisi 10 madde verdi.
+- **Uygulandı:** Kaydet düğmesinden sarının kaldırılması, metin kutusu etiketinin arkasındaki yama, eylem ekleme durağının köşeli olması, grup içindeki yanıltıcı arama metni, izin kartlarında dar metin sütunu, ekle düğmesinin kartı örtmesi.
+- **Uygulanmadı:** "Duraklar kartlarla çakışıyor" (görüntüde çakışma yok), tabela saatlerini soldurmak ve tabelayı tek satıra indirmek (tasarımın ana öğesi), günlük satırlarını hatla bağlamak.
+- **Görülemeyen:** Hareket, dokunma ve gerçek telefondaki görünüm.

@@ -34,7 +34,7 @@ class Overlays(private val context: Context) {
         setTextColor(Color.WHITE)
         gravity = Gravity.CENTER
         setPadding(dp(14), dp(10), dp(14), dp(10))
-        background = GradientDrawable().apply { setColor(0xE61F2A44.toInt()); cornerRadius = dp(radius).toFloat() }
+        background = GradientDrawable().apply { setColor(0xE62A1F3D.toInt()); cornerRadius = dp(radius).toFloat() }
     }
 
     private fun params(flags: Int) = WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
