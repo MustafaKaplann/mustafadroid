@@ -12,6 +12,7 @@ import android.service.notification.StatusBarNotification
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import com.mustafadroid.app.core.Event
+import com.mustafadroid.app.core.Lists
 import java.time.LocalDateTime
 import java.util.concurrent.ConcurrentHashMap
 
@@ -64,9 +65,9 @@ class NotificationWatcher : NotificationListenerService() {
         val previous = seen.put(sbn.key, "$title\n$text" to now)
         if (previous != null && previous.first == "$title\n$text" && now - previous.second < 1500) return
         if (replied[sbn.key]?.let { now - it < 5000 } == true) return
-        Engine.fire(Event("notification", mapOf(
-            "app_package" to sbn.packageName, "app_name" to Engine.appName(sbn.packageName),
-            "not_title" to title, "not_text" to text, "not_key" to sbn.key)))
+        val data = mapOf("app_package" to sbn.packageName, "app_name" to Engine.appName(sbn.packageName), "not_title" to title, "not_text" to text, "not_key" to sbn.key)
+        Engine.fire(Event("notification", data))
+        if (sbn.packageName in mailApps || n.category == Notification.CATEGORY_EMAIL) Engine.fire(Event("email", data))
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
@@ -95,11 +96,19 @@ class NotificationWatcher : NotificationListenerService() {
         it.packageName + "\t" + "${e.getCharSequence(Notification.EXTRA_TITLE) ?: ""} ${e.getCharSequence(Notification.EXTRA_TEXT) ?: ""}".replace('\n', ' ')
     }
 
+    private fun title(n: Notification) = n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+    private fun text(n: Notification) = n.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
+    fun list(pkg: String): String = Lists.of(activeNotifications.orEmpty().filter { it.packageName != packageName && (pkg.isBlank() || it.packageName == pkg) && it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 }
+        .map { mapOf("uygulama" to Engine.appName(it.packageName), "baslik" to title(it.notification), "metin" to text(it.notification)) })
+    fun snoozed(): List<Pair<String, String>> = snoozedNotifications.orEmpty().map { title(it.notification) to text(it.notification) }
+
     fun dismiss(key: String) = cancelNotification(key)
 
     fun clear(pkg: String) = activeNotifications.orEmpty().filter { it.isClearable && (pkg.isBlank() || it.packageName == pkg) }.forEach { cancelNotification(it.key) }
 
     companion object {
+        private val mailApps = setOf("com.google.android.gm", "com.samsung.android.email.provider", "com.microsoft.office.outlook", "com.yahoo.mobile.client.android.mail", "com.yandex.mail",
+            "ch.protonmail.android", "com.fsck.k9", "net.thunderbird.android", "org.kman.AquaMail", "me.bluemail.mail", "eu.faircode.email")
         @Volatile var live: NotificationWatcher? = null
             private set
     }

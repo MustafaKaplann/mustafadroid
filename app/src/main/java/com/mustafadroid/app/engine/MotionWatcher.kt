@@ -19,9 +19,13 @@ class MotionWatcher(context: Context, private val emit: (String, String) -> Unit
         if (types == active) return
         manager.unregisterListener(this)
         active = types
-        if ("shake" in types || "flip" in types) listen(Sensor.TYPE_ACCELEROMETER)
-        if ("proximity" in types) listen(Sensor.TYPE_PROXIMITY)
-        if ("light" in types) listen(Sensor.TYPE_LIGHT)
+        // Aynı algılayıcı iki kez kaydedilemez.
+        buildSet {
+            if ("shake" in types || "flip" in types) add(Sensor.TYPE_ACCELEROMETER)
+            if ("proximity" in types) add(Sensor.TYPE_PROXIMITY)
+            if ("light" in types) add(Sensor.TYPE_LIGHT)
+            types.forEach { t -> Sensors.types[t.removePrefix("sensor:")]?.takeIf { t.startsWith("sensor:") }?.let(::add) }
+        }.forEach(::listen)
     }
 
     private fun listen(type: Int) {
@@ -31,11 +35,13 @@ class MotionWatcher(context: Context, private val emit: (String, String) -> Unit
     }
 
     override fun onSensorChanged(e: SensorEvent) {
+        for ((name, type) in Sensors.types) if (type == e.sensor.type && "sensor:$name" in active) emit("sensor:$name", Sensors.amount(e.values, name).toString())
         if (e.sensor.type == Sensor.TYPE_PROXIMITY) {
-            emit("proximity", if (e.values[0] < minOf(e.sensor.maximumRange, 5f)) "near" else "far")
+            if ("proximity" in active) emit("proximity", if (e.values[0] < minOf(e.sensor.maximumRange, 5f)) "near" else "far")
             return
         }
-        if (e.sensor.type == Sensor.TYPE_LIGHT) { emit("light", e.values[0].toLong().toString()); return }
+        if (e.sensor.type == Sensor.TYPE_LIGHT) { if ("light" in active) emit("light", e.values[0].toLong().toString()); return }
+        if (e.sensor.type != Sensor.TYPE_ACCELEROMETER) return
         val (x, y, z) = e.values
         if ("flip" in active) {
             // Aradaki eğik konumlar olay üretmez.

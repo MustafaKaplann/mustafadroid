@@ -1,5 +1,11 @@
 package com.mustafadroid.app.ui
 
+import android.content.Intent
+import android.media.RingtoneManager
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.IntentCompat
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -227,6 +233,8 @@ private fun FieldInput(f: Field, value: String, apps: Map<String, String>, macro
         }
         FieldKind.APP -> PickInput(f, value, "Uygulama seç", apps.toList().sortedBy { it.second.lowercase() }, onChange)
         FieldKind.PLACE -> PlaceInput(f, value, onChange)
+        FieldKind.CELL -> CellInput(f, value, onChange)
+        FieldKind.SOUND, FieldKind.IMAGE, FieldKind.SHORTCUT -> FileInput(f, value, onChange)
         FieldKind.ITEMS -> ItemsInput(f, value, apps, macros, onChange)
         FieldKind.TRIGGER_TYPE -> PickInput(f, value, "Tetikleyici seç", Catalog.all.filter { it.kind == Kind.TRIGGER }.map { it.type to it.title }, onChange)
         FieldKind.MACRO -> PickInput(f, value, "Makro seç", macros.map { it.id to it.name }, onChange)
@@ -266,6 +274,56 @@ private fun ItemsInput(f: Field, value: String, apps: Map<String, String>, macro
         if (def.fields.isEmpty() && def.accesses.isEmpty() && def.hint.isEmpty()) put(item) else editing = item
     }
     editing?.let { e -> key(e.id) { ItemDialog(f.of, e, apps, macros, { editing = null }) { put(it); editing = null } } }
+}
+
+@Composable
+private fun CellInput(f: Field, value: String, onChange: (String) -> Unit) {
+    val c = LocalContext.current
+    var status by remember { mutableStateOf("") }
+    val request = rememberAccessRequest { status = "" }
+    Column {
+        OutlinedTextField(value, onChange, Modifier.fillMaxWidth(), label = { Text(f.label) })
+        TextButton(onClick = {
+            if (!Accesses.foregroundLocation(c)) { request(Access.LOCATION); status = "İzin verdikten sonra yeniden dokun." }
+            else {
+                val now = Engine.facts.phone.cells()
+                val all = (value.split(',').map { it.trim() }.filter { it.isNotEmpty() } + now).distinct()
+                status = if (now.isEmpty()) "Baz istasyonu okunamadı. Konum açık olmalı." else "Şu an ${now.size} istasyon görünüyor. Aynı yerde birkaç kez dokunursan daha iyi tanır."
+                onChange(all.joinToString(", "))
+            }
+        }) { Text("Buradaki istasyonları ekle") }
+        if (status.isNotEmpty()) Text(status, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+/** Sistemin seçim ekranından alınan zil sesi, resim veya uygulama kısayolu. */
+@Composable
+private fun FileInput(f: Field, value: String, onChange: (String) -> Unit) {
+    val c = LocalContext.current
+    var status by remember { mutableStateOf("") }
+    val image = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) runCatching { c.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            .onSuccess { onChange(uri.toString()) }.onFailure { status = "Bu resme kalıcı erişilemiyor, başka birini seç." }
+    }
+    val other = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val data = r.data ?: return@rememberLauncherForActivityResult
+        @Suppress("DEPRECATION") val picked = if (f.kind == FieldKind.SOUND) IntentCompat.getParcelableExtra(data, RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::class.java)?.toString()
+            else IntentCompat.getParcelableExtra(data, Intent.EXTRA_SHORTCUT_INTENT, Intent::class.java)?.toUri(Intent.URI_INTENT_SCHEME)
+        if (picked != null) { status = ""; onChange(picked) } else status = "Seçilen öğe kullanılamıyor."
+    }
+    Column {
+        Text(f.label, style = MaterialTheme.typography.labelLarge)
+        OutlinedButton(onClick = {
+            runCatching {
+                when (f.kind) {
+                    FieldKind.IMAGE -> image.launch(arrayOf("image/*"))
+                    FieldKind.SOUND -> other.launch(Intent(RingtoneManager.ACTION_RINGTONE_PICKER).putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALL).putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false))
+                    else -> other.launch(Intent(Intent.ACTION_PICK_ACTIVITY).putExtra(Intent.EXTRA_INTENT, Intent(Intent.ACTION_CREATE_SHORTCUT)))
+                }
+            }.onFailure { status = "Telefonda seçim ekranı açılamadı." }
+        }) { Text(if (value.isBlank()) "Seç" else "Seçildi, değiştir") }
+        if (status.isNotEmpty()) Text(status, style = MaterialTheme.typography.bodySmall)
+    }
 }
 
 @Composable

@@ -1,5 +1,6 @@
 package com.mustafadroid.app.engine
 
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.annotation.SuppressLint
 import android.app.KeyguardManager
 import android.app.NotificationManager
@@ -10,7 +11,9 @@ import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.hardware.usb.UsbManager
 import android.location.LocationManager
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
@@ -22,11 +25,13 @@ import android.os.BatteryManager
 import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
+import android.view.accessibility.AccessibilityManager
 import androidx.core.location.LocationManagerCompat
 import com.mustafadroid.app.core.Access
+import kotlinx.coroutines.CoroutineScope
 
 /** Cihazın o anki durumu. Kısıtlar ve tetikleyicilerin başlangıç değeri aynı yerden okunur. */
-class DeviceFacts(private val context: Context) {
+class DeviceFacts(private val context: Context, scope: CoroutineScope) {
     private fun onOff(on: Boolean) = if (on) "on" else "off"
     private fun audio() = context.getSystemService(AudioManager::class.java)
 
@@ -63,16 +68,54 @@ class DeviceFacts(private val context: Context) {
         "location" -> places.last()?.toString()
         "screen_text" -> UiService.live?.readScreen()
         "keyboard" -> UiService.live?.let { onOff(it.keyboardVisible()) }
+        "ringing" -> onOff(audio().mode == AudioManager.MODE_RINGTONE)
+        "speakerphone" -> @Suppress("DEPRECATION") onOff(audio().isSpeakerphoneOn)
+        "launcher" -> foregroundApp()?.let { onOff(it == home()) }
+        "camera" -> cameras.camera
+        "torch" -> cameras.torch
+        "mic" -> onOff(audio().activeRecordingConfigurations.isNotEmpty())
+        "speaking" -> onOff(speaking)
+        "proximity" -> sensors.near()
+        "flip" -> sensors.flip()
+        "brightness" -> "${Settings.System.getInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS, 0) * 100 / 255}"
+        "usb" -> onOff(context.getSystemService(UsbManager::class.java).deviceList.isNotEmpty())
+        "location_mode" -> context.getSystemService(LocationManager::class.java).let { lm ->
+            val gps = runCatching { lm.isProviderEnabled(LocationManager.GPS_PROVIDER) }.getOrDefault(false)
+            val net = runCatching { lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER) }.getOrDefault(false)
+            if (!LocationManagerCompat.isLocationEnabled(lm)) "off" else if (gps && net) "high" else if (net) "battery" else "device"
+        }
+        "network_type", "signal", "sim", "roaming", "roaming_allowed", "data", "ip", "usb_tether", "hotspot" -> phone.read(name)
         "calendar" -> personal.current()
         "notifications" -> NotificationWatcher.live?.present()
         else -> when (name.substringBefore(':')) {
             "volume" -> volume(name.substringAfter(':')).toString()
             "bluetooth_device" -> bluetooth(name.substringAfter(':'))
+            "sensor" -> sensors.read(name.substringAfter(':'))
+            "cell" -> phone.nearCell(name.substringAfter(':'))
+            "data_used" -> phone.dataUsed(name.substringAfter(':'))?.toString()
+            "app_installed" -> onOff(runCatching { context.packageManager.getApplicationInfo(name.substringAfter(':'), 0) }.isSuccess)
+            "a11y_service" -> name.substringAfter(':').trim().let { n ->
+                onOff(n.isNotEmpty() && context.getSystemService(AccessibilityManager::class.java).getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+                    .any { it.id.contains(n, ignoreCase = true) || it.resolveInfo?.loadLabel(context.packageManager)?.contains(n, ignoreCase = true) == true })
+            }
+            "setting" -> setting(name.split(':', limit = 3))
             else -> null
         }
     }
 
     val places = Places(context)
+    val phone = PhoneState(context)
+    val sensors = Sensors(context)
+    private val cameras = CameraState(context, scope)
+    @Volatile var speaking = false
+
+    private fun home() = context.packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
+
+    /** Bazı gizli ayarları sistem uygulamalara kapatıyor; o zaman null. */
+    private fun setting(p: List<String>): String? = runCatching {
+        val r = context.contentResolver
+        when (p[1]) { "secure" -> Settings.Secure.getString(r, p[2]); "global" -> Settings.Global.getString(r, p[2]); else -> Settings.System.getString(r, p[2]) }
+    }.getOrNull()
     val personal = Personal(context)
     fun temperature(battery: Intent) = battery.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) / 10
 

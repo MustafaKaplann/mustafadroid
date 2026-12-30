@@ -41,3 +41,13 @@ G-003 için SHA-256: `61c4a11e74ae8b812a066ab922297bcdf24d3cd44916dc87fc0d9791d0
 | G-023 | 2026-12-30 | Şifreleme parolası makroda ve yedekte açık durur | orta | Açık: ekranda uyarılıyor, parolayı "Metin iste" ile sormak öneriliyor |
 | G-024 | 2026-12-30 | Takvim ve kişiler makro verisi olur, HTTP ile gönderilebilir | orta | Önlem: izin isteğe bağlı, yalnız kullanan makro varken okunuyor |
 | G-025 | 2026-12-30 | Makro başka makroyu silebilir veya yükleyebilir | orta | Önlem: yüklenen makrolar kapalı gelir. Silme geri alınamaz; ekranda yazıyor |
+
+### 0.5.0 ile eklenenler
+
+| No | Tarih | Konu | Önem | Durum |
+|---|---|---|---|---|
+| G-026 | 2026-12-30 | Kamera ve mikrofonla gizlice kayıt alınabilir | yüksek | Önlem: kayıt görünen bir ekrandan başlar, ses kaydında "Durdur" düğmeli bildirim ve sistemin mikrofon işareti görünür |
+| G-027 | 2026-12-30 | SMS okuma ve arama kaydı izinleri çok hassas; Play Protect kurulumda uyarabilir | yüksek | Önlem: izinler yalnız kullanan makro için istenir, içerik günlüğe yazılmaz. Play Protect kapatılmaz (G-009) |
+| G-028 | 2026-12-30 | Yedekten gelen uygulama kısayolu uygulamanın kapalı ekranlarını açabilir | orta | Önlem: kendi paketimize giden ve seçicili kısayollar reddediliyor |
+| G-029 | 2026-12-30 | Hava durumu sorgusu konumu dışarı verir | orta | Önlem: yer yaklaşık bir kilometreye yuvarlanıyor (testli), ekranda yazıyor |
+| G-030 | 2026-12-30 | SMS iletme döngüye girip ücret yazabilir | orta | Önlem: geldiği numaraya iletilmez, toplam dakikada 5 SMS sınırı geçerli |

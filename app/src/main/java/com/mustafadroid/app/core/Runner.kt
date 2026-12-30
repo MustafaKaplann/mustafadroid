@@ -16,6 +16,9 @@ object MagicText {
         "sms_from" to "SMS'i gönderen", "sms_text" to "SMS metni", "shared_text" to "Paylaşılan metin",
         "mode" to "Etkin mod", "cal_title" to "Takvim olayının başlığı", "cal_location" to "Takvim olayının yeri", "cal_text" to "Takvim olayının açıklaması",
         "cal_start" to "Takvim olayının başlangıcı", "cal_end" to "Takvim olayının bitişi", "failed_macro" to "Hata veren makro", "error" to "Hatanın açıklaması",
+        "call_number" to "Arayan veya aranan numara", "call_name" to "Arayanın rehberdeki adı", "sms_to" to "Gönderilen SMS'in alıcısı", "file_name" to "Çekilen dosyanın adı", "file_uri" to "Çekilen dosyanın adresi",
+        "track_title" to "Çalan şarkı", "track_artist" to "Çalan sanatçı", "ip" to "Yeni IP adresi", "setting_value" to "Değişen sistem ayarının değeri",
+        "weather_degrees" to "Hava sıcaklığı (°C)", "weather_state" to "Hava durumu", "weather_humidity" to "Nem (%)", "weather_wind" to "Rüzgâr (km/sa)",
         "bt_name" to "Bluetooth cihazının adı", "var_value" to "Değişen değişkenin yeni değeri",
     )
 

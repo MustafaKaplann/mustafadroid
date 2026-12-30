@@ -21,12 +21,14 @@ class RunReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
             WIDGET -> Engine.fire(Event("widget"))
+            BUTTON -> intent.getStringExtra("macro")?.let { Engine.fire(Event("notification_button", mapOf("text" to it))) }
             MACRO -> intent.getStringExtra("macro")?.let { Engine.runNow(it, Event("button")) }
         }
     }
 
     companion object {
         const val WIDGET = "com.mustafadroid.app.WIDGET"
+        const val BUTTON = "com.mustafadroid.app.BUTTON"
         const val MACRO = "com.mustafadroid.app.MACRO"
         fun pending(c: Context, action: String, macro: String = ""): PendingIntent = PendingIntent.getBroadcast(c, macro.hashCode(),
             Intent(c, RunReceiver::class.java).setAction(action).putExtra("macro", macro), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
@@ -44,9 +46,14 @@ class MacroWidget : AppWidgetProvider() {
 /** Yalnız sistem gönderebilir (BROADCAST_SMS). */
 class SmsReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION) return
+        if (intent.action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION && intent.action != Telephony.Sms.Intents.DATA_SMS_RECEIVED_ACTION) return
         val parts = Telephony.Sms.Intents.getMessagesFromIntent(intent).orEmpty().filterNotNull()
         if (parts.isEmpty()) return
+        if (intent.action == Telephony.Sms.Intents.DATA_SMS_RECEIVED_ACTION) {
+            val text = parts.joinToString("") { it.userData?.decodeToString().orEmpty() }
+            Engine.fire(Event("sms_data", mapOf("sms_from" to parts[0].displayOriginatingAddress.orEmpty(), "sms_text" to text, "sms_port" to "${intent.data?.port ?: ""}")))
+            return
+        }
         Engine.fire(Event("sms", mapOf("sms_from" to parts[0].displayOriginatingAddress.orEmpty(), "sms_text" to parts.joinToString("") { it.displayMessageBody.orEmpty() })))
     }
 }

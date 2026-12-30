@@ -39,6 +39,8 @@ import com.mustafadroid.app.core.Event
 import com.mustafadroid.app.core.Item
 import com.mustafadroid.app.core.LoopGuard
 import com.mustafadroid.app.core.PhoneNumber
+import com.mustafadroid.app.core.Place
+import com.mustafadroid.app.core.Weather
 import com.mustafadroid.app.core.UrlPolicy
 import com.mustafadroid.app.core.parseTime
 import kotlinx.coroutines.*
@@ -160,7 +162,7 @@ class DeviceActions(private val context: Context) {
             "email" -> open(Intent(Intent.ACTION_SENDTO, "mailto:${Uri.encode(a["to"].trim(), "@,")}".toUri())
                 .putExtra(Intent.EXTRA_SUBJECT, a["subject"]).putExtra(Intent.EXTRA_TEXT, a["text"]))
             "share" -> open(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, a["text"]), null))
-            "clipboard" -> context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("mustafadroid", a["text"]))
+            "clipboard" -> copy(a["text"])
             "alarm" -> {
                 val time = parseTime(a["time"]) ?: error("saat anlaşılamadı")
                 open(Intent(AlarmClock.ACTION_SET_ALARM).putExtra(AlarmClock.EXTRA_HOUR, time.hour).putExtra(AlarmClock.EXTRA_MINUTES, time.minute)
@@ -178,16 +180,20 @@ class DeviceActions(private val context: Context) {
             "clear_notifications" -> watcher().clear(a["package"])
 
             "macro_state" -> Engine.changeState(a["macro"], a["state"])
-            else -> if (!manage.perform(a, setVar)) error("bilinmeyen eylem")
+            else -> if (!manage.perform(a, setVar) && !phone.perform(a, event, setVar)) error("bilinmeyen eylem")
         }
     }
 
     internal val files = Files(context)
     private val manage = ManageActions(context, this)
+    private val phone = PhoneActions(context, this)
+
+    internal suspend fun weather(place: String): Weather =
+        Weather.parse(http("GET", Weather.url(Place.parse(place) ?: error("yer anlaşılamadı")), ""))
     /** SMS ücretli olabilir: bütün makrolar toplam dakikada 5. */
     private val smsGuard = LoopGuard(limit = 5, windowMs = 60_000, resetOnBlock = false)
 
-    private fun screen(): UiService { need(Access.ACCESSIBILITY); return UiService.live ?: error("erişilebilirlik servisi henüz bağlanmadı") }
+    internal fun screen(): UiService { need(Access.ACCESSIBILITY); return UiService.live ?: error("erişilebilirlik servisi henüz bağlanmadı") }
 
     @SuppressLint("MissingPermission") // need() denetliyor.
     @Suppress("DEPRECATION") // Yerine gelen yol yalnız varsayılan telefon uygulamasına açık.
@@ -201,14 +207,20 @@ class DeviceActions(private val context: Context) {
 
     @SuppressLint("MissingPermission")
     @Suppress("DEPRECATION")
-    private fun sendSms(number: String, text: String) {
+    private fun sms(number: String, text: String, send: SmsManager.(String) -> Unit) {
         need(Access.SMS_SEND)
         val to = PhoneNumber.clean(number) ?: error("telefon numarası geçersiz")
         if (text.isEmpty()) error("mesaj boş")
         if (!smsGuard.allow("sms", SystemClock.elapsedRealtime())) error("dakikada en çok 5 SMS gönderilebilir, gönderilmedi")
-        val sms = if (Build.VERSION.SDK_INT >= 31) context.getSystemService(SmsManager::class.java) else SmsManager.getDefault()
-        sms.sendMultipartTextMessage(to, null, sms.divideMessage(text), null, null)
+        (if (Build.VERSION.SDK_INT >= 31) context.getSystemService(SmsManager::class.java) else SmsManager.getDefault()).send(to)
     }
+    internal fun sendSms(number: String, text: String) = sms(number, text) { sendMultipartTextMessage(it, null, divideMessage(text), null, null) }
+    internal fun sendData(number: String, port: Int, text: String) {
+        val bytes = text.encodeToByteArray()
+        if (bytes.size > 133) error("veri SMS'i en çok 133 bayt olabilir")
+        sms(number, text) { sendDataMessage(it, null, port.toShort(), bytes, null, null) }
+    }
+    internal fun copy(text: String) = context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("mustafadroid", text))
 
     private fun sendIntent(a: Item) {
         val i = Intent(a["action"].trim())
@@ -218,7 +230,7 @@ class DeviceActions(private val context: Context) {
         if (a["mode"] == "activity") open(i) else context.sendBroadcast(i)
     }
 
-    private fun watcher(): NotificationWatcher { need(Access.NOTIFICATION_LISTENER); return NotificationWatcher.live ?: error("bildirim servisi henüz bağlanmadı") }
+    internal fun watcher(): NotificationWatcher { need(Access.NOTIFICATION_LISTENER); return NotificationWatcher.live ?: error("bildirim servisi henüz bağlanmadı") }
     private fun notificationKey(e: Event) = e.data["not_key"] ?: error("bu makroyu bir bildirim başlatmadı")
     private fun phone(number: String): Uri = Uri.fromParts("tel", PhoneNumber.clean(number) ?: error("telefon numarası geçersiz"), null)
 
@@ -227,7 +239,7 @@ class DeviceActions(private val context: Context) {
         return Prompts.show(context, kind, title, text, options)
     }
 
-    private fun system(name: String, value: Int) {
+    internal fun system(name: String, value: Int) {
         need(Access.WRITE_SETTINGS)
         Settings.System.putInt(context.contentResolver, name, value)
     }
@@ -254,13 +266,13 @@ class DeviceActions(private val context: Context) {
         if (adapter.isEnabled != on && !(if (on) adapter.enable() else adapter.disable())) error("Bluetooth değiştirilemedi")
     }
 
-    private fun need(access: Access) {
+    internal fun need(access: Access) {
         if (!Accesses.granted(context, access)) error("izin eksik: ${Accesses.title(access)}")
     }
 
     private fun audio() = context.getSystemService(AudioManager::class.java)
 
-    private fun stream(name: String): Int {
+    internal fun stream(name: String): Int {
         val s = when (name) {
             "ring" -> AudioManager.STREAM_RING
             "notification" -> AudioManager.STREAM_NOTIFICATION
@@ -271,7 +283,7 @@ class DeviceActions(private val context: Context) {
         return s
     }
 
-    private fun notify(title: String, text: String, button: String, macro: String) {
+    internal fun notify(title: String, text: String, button: String = "", macro: String = "") {
         val nm = NotificationManagerCompat.from(context)
         if (!nm.areNotificationsEnabled()) error("bildirim izni kapalı")
         context.getSystemService(NotificationManager::class.java)
@@ -307,6 +319,7 @@ class DeviceActions(private val context: Context) {
 
     private suspend fun speak(text: String) {
         val ready = CompletableDeferred<Int>()
+        Engine.facts.speaking = true
         val tts = withContext(Dispatchers.Main) { TextToSpeech(context) { ready.complete(it) } }
         try {
             withTimeoutOrNull(120_000) {
@@ -321,7 +334,7 @@ class DeviceActions(private val context: Context) {
                 if (tts.speak(text.take(TextToSpeech.getMaxSpeechInputLength()), TextToSpeech.QUEUE_ADD, null, UUID.randomUUID().toString()) != TextToSpeech.SUCCESS || !done.await())
                     error("metin okunamadı")
             } ?: error("sesli okuma zaman aşımına uğradı")
-        } finally { tts.shutdown() }
+        } finally { Engine.facts.speaking = false; tts.shutdown() }
     }
 
     private suspend fun http(method: String, url: String, body: String): String = withContext(Dispatchers.IO) {

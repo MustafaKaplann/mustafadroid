@@ -39,13 +39,19 @@ class UiService : AccessibilityService() {
 
     private suspend fun listenAsNeeded() = withContext(Dispatchers.Main) {
         val info = serviceInfo ?: return@withContext
-        info.eventTypes = if (Engine.uses("screen_text")) AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED or AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED else 0
+        info.eventTypes = when {
+            Engine.uses("screen_text") -> AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED or AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+            Engine.uses("recents") -> AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+            else -> 0
+        }
         val base = AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
         info.flags = if (Engine.uses("volume_key")) base or AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS else base
         serviceInfo = info
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && Engine.uses("recents") && event.className?.contains("recents", ignoreCase = true) == true) Engine.fire(Event("recents"))
+        if (!Engine.uses("screen_text")) return
         // Ekran sürekli değişirken her olayda değil, en çok yarım saniyede bir okunur.
         if (pending?.isActive == true) return
         pending = scope.launch { delay(500); checkTexts() }
@@ -111,6 +117,19 @@ class UiService : AccessibilityService() {
         if (target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) return
         val r = Rect().also(found::getBoundsInScreen)
         gesture(Path().apply { moveTo(r.exactCenterX().coerceAtLeast(0f), r.exactCenterY().coerceAtLeast(0f)) }, 60)
+    }
+
+    /** Düğme ekrana gelene kadar bekler. */
+    suspend fun clickId(id: String, wait: Long) {
+        val ok = withTimeoutOrNull(wait) {
+            while (true) {
+                delay(500)
+                val n = rootInActiveWindow?.findAccessibilityNodeInfosByViewId(id)?.firstOrNull { it.isVisibleToUser && it.isEnabled } ?: continue
+                if (n.performAction(AccessibilityNodeInfo.ACTION_CLICK)) break
+            }
+            true
+        }
+        if (ok == null) error("gönder düğmesi bulunamadı")
     }
 
     fun typeText(text: String) {

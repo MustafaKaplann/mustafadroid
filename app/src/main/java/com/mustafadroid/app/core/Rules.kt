@@ -74,15 +74,30 @@ object Rules {
         if (!t.enabled || t.type != e.type) return false
         fun d(k: String) = e.data[k].orEmpty()
         return when (t.type) {
-            "battery", "battery_temp", "light" -> {
-                val limit = t["level"].toIntOrNull() ?: return false
-                val prev = d("previous").toIntOrNull() ?: return false
-                val level = d("level").toIntOrNull() ?: return false
+            "battery", "battery_temp", "light", "sensor", "data_used" -> {
+                if (t["sensor"] != d("sensor") || t["period"] != d("period")) return false
+                val limit = t["level"].toDoubleOrNull() ?: return false
+                val prev = d("previous").toDoubleOrNull() ?: return false
+                val level = d("level").toDoubleOrNull() ?: return false
                 if (t["op"] == "below") prev >= limit && level < limit else prev <= limit && level > limit
             }
-            "boot", "shake", "tile", "widget", "app_started" -> true
+            "boot", "shake", "tile", "widget", "app_started", "recents", "ip" -> true
             "power", "screen", "headset", "internet", "usb", "dream", "hotspot", "vpn", "nfc", "airplane", "battery_saver", "gps", "dark", "orientation",
-            "ringer", "dnd", "music", "flip", "proximity", "package", "call" -> t["state"] == d("state")
+            "ringer", "dnd", "music", "flip", "proximity", "package", "camera", "torch", "mic", "activity", "network_type", "signal", "sim", "roaming", "data", "usb_tether",
+            "auto_rotate", "sync" -> t["state"] == d("state")
+            "call" -> t["state"] == d("state") && (t["from"].isBlank() || sameSender(t["from"], d("call_number")) || d("call_name").contains(t["from"].trim(), ignoreCase = true))
+            // Yalnız o tetikleyici için hesaplanan olaylar.
+            "sleep", "weather" -> t.id == d("item_id")
+            "sms_sent" -> sameSender(t["to"], d("sms_to")) && d("sms_text").contains(t["contains"], ignoreCase = true)
+            "sms_data" -> t["port"].isBlank() || t["port"].trim() == d("sms_port")
+            "email", "track" -> "${d("not_title")}\n${d("not_text")}\n${d("track_title")}\n${d("track_artist")}".contains(t["contains"].trim(), ignoreCase = true)
+            "notification_button" -> t["text"] == d("text")
+            "activity_opened" -> t["package"] == d("app_package") && d("class").contains(t["class"].trim(), ignoreCase = true)
+            "photo" -> t["kind"] == d("kind") && (t["kind"] != "screenshot" || t["contains"].isBlank() || d("screen").contains(t["contains"], ignoreCase = true))
+            "media_button" -> t["count"] == d("count")
+            "cell" -> t["state"] == d("state") && t["cells"] == d("cells")
+            "beacon", "a11y_service" -> t["state"] == d("state") && t["name"] == d("name")
+            "system_setting" -> t["table"] == d("table") && t["key"].trim() == d("key") && (t["value"].isBlank() || t["value"].trim() == d("setting_value"))
             // Ağ adı verilmediyse bir Wi-Fi'den diğerine geçiş "koptu / bağlandı" sayılmaz.
             "wifi" -> t["state"] == d("state") && if (t["ssid"].isBlank()) d("switch") != "yes" else t["ssid"].trim().equals(d("ssid"), ignoreCase = true)
             "location" -> t["state"] == d("state") && t["place"] == d("place") && t["radius"] == d("radius")
@@ -184,7 +199,16 @@ object Rules {
             "notification_present" -> s.fact("notifications")?.lines()?.any {
                 (c["package"].isBlank() || it.substringBefore('\t') == c["package"]) && it.substringAfter('\t').contains(c["contains"], ignoreCase = true)
             }?.let { it == (c["state"] != "off") } ?: false
-            "mobile", "vpn", "nfc", "keyboard", "auto_rotate", "sync",
+            "sensor" -> level(c, s.fact("sensor:${c["sensor"]}"))
+            "brightness" -> level(c, s.fact("brightness"))
+            "data_used" -> level(c, s.fact("data_used:${c["period"]}"))
+            "app_installed" -> s.fact("app_installed:${c["package"]}") == c["state"]
+            "a11y_service" -> s.fact("a11y_service:${c["name"]}") == c["state"]
+            "cell" -> s.fact("cell:${c["cells"]}") == c["state"]
+            "system_setting" -> s.fact("setting:${c["table"]}:${c["key"].trim()}")?.let { Runner.compare(it, c["op"], c["value"]) } ?: false
+            "ip" -> s.fact("ip")?.let { it.startsWith(c["address"].trim()) == (c["state"] != "off") } ?: false
+            "ringing", "speakerphone", "launcher", "camera", "mic", "torch", "speaking", "proximity", "flip", "usb", "network_type", "signal", "roaming", "roaming_allowed", "data", "usb_tether",
+            "hotspot", "location_mode", "mobile", "vpn", "nfc", "keyboard", "auto_rotate", "sync",
             "internet", "airplane", "gps", "headphones", "battery_saver", "locked", "dark", "orientation", "ringer", "dnd", "music", "in_call" ->
                 s.fact(c.type) == c["state"]
             else -> false // Bilinmeyen kısıt makroyu serbest bırakmamalı
@@ -192,8 +216,8 @@ object Rules {
     }
 
     private fun level(c: Item, value: String?): Boolean {
-        val v = value?.toLongOrNull() ?: return false
-        val limit = c["level"].toLongOrNull() ?: return false
+        val v = value?.toDoubleOrNull() ?: return false
+        val limit = c["level"].toDoubleOrNull() ?: return false
         return if (c["op"] == "below") v < limit else v > limit
     }
 

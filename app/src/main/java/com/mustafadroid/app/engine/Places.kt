@@ -52,6 +52,9 @@ class Places(private val context: Context) {
         @Deprecated("Deprecated in Java") override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) = Unit
     }
 
+    /** Denetleme sıklığı değişince dinleme yeni süreyle açılır. */
+    @Synchronized fun retime() { if (listening) { lm.removeUpdates(listener); listening = false; watch(watched) } }
+
     @Synchronized fun watch(items: List<Item>) {
         watched = items
         val keys = items.map(::key).toSet()
@@ -61,7 +64,7 @@ class Places(private val context: Context) {
         listening = want
         if (!want) { lm.removeUpdates(listener); return }
         for (p in listOf(LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER).filter { it in lm.allProviders })
-            runCatching { lm.requestLocationUpdates(p, 2 * 60_000L, 50f, listener, Looper.getMainLooper()) }
+            runCatching { lm.requestLocationUpdates(p, (Engine.store.settings.value["location_rate"]?.toLongOrNull() ?: 120) * 1000, 50f, listener, Looper.getMainLooper()) }
                 .onFailure { Engine.store.addLog("Hata, konum: ${it.message}") }
     }
 

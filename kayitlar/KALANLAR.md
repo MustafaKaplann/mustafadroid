@@ -1,12 +1,9 @@
 # Kalan özellikler
 
-MacroDroid 6.3.6 envanterinde karşılığı işaretlenmemiş satırların gruplanmış hâli (2026-12-30, 0.4.0 sonrası). Adlar APK'daki sınıf adlarıdır; bazıları aynı özelliğin birden çok parçasıdır. Gruplama sınıf adına bakılarak yapıldı, her biri tek tek denenmedi.
+MacroDroid 6.3.6 envanterinde karşılığı işaretlenmemiş satırların gruplanmış hâli (2026-12-30, 0.5.0 sonrası). Adlar APK'daki sınıf adlarıdır; bazıları aynı özelliğin birden çok parçasıdır. Gruplama sınıf adına bakılarak yapıldı, her biri tek tek denenmedi.
 
 | Grup | Tetikleyici | Eylem | Kısıt | Toplam |
 |---|---|---|---|---|
-| Arama, mesaj, bildirim ve uygulamalar | 8 | 15 | 4 | 27 |
-| Kamera, ses ve medya | 8 | 11 | 5 | 24 |
-| Algılayıcı, ağ ve cihaz durumu | 18 | 5 | 18 | 41 |
 | Ekranı okuma ve kullanma | 5 | 14 | 0 | 19 |
 | Kendi ekranları, menüler ve başlatma yolları | 16 | 15 | 5 | 36 |
 | Dosya, web ve bağlantı | 5 | 7 | 0 | 12 |
@@ -15,31 +12,7 @@ MacroDroid 6.3.6 envanterinde karşılığı işaretlenmemiş satırların grupl
 | Ek cihaz, başka uygulama veya sunucu isteyenler | 15 | 12 | 6 | 33 |
 | Eklenmesi uygun olmayanlar | 2 | 5 | 2 | 9 |
 | Karşılığı zaten olanlar veya iç sınıflar | 3 | 11 | 0 | 14 |
-| **Toplam** | 85 | 141 | 44 | 270 |
-
-## Arama, mesaj, bildirim ve uygulamalar
-
-Telefonda yapılabilir.
-
-- **Tetikleyici:** CallBased, DialNumber, SMSSent, DataSMSReceived, EmailReceived, NotificationButton, AppActivityLaunched, RecentApps
-- **Eylem:** ForwardSMS, SendDataSMS, ContactViaApp, WhatsApp, ClearCallLog, OpenCallLog, SpeakerPhone, GetNotifications, RestoreNotifications, GetInstalledApps, LaunchAppActivity, LaunchShortcut, AndroidShortcuts, ShareLocation, SyncAccount
-- **Kısıt:** PhoneRinging, SpeakerPhone, ApplicationInstalled, LauncherIsInForeground
-
-## Kamera, ses ve medya
-
-Telefonda yapılabilir.
-
-- **Tetikleyici:** PhotoTaken, ScreenshotContent, CameraInUse, CameraFlashlight, MicrophoneRecording, MediaButtonPressed, MediaButtonV2, MediaTrackChanged
-- **Eylem:** TakePicture, OpenLastPhoto, RecordVideo, RecordMicrophone, ReadSoundLevel, MuteMicrophone, SetRingtone, SetNotificationSound, SetVibrate, SetWallpaper, ShowVolumePopup
-- **Kısıt:** CameraInUse, MicrophoneRecording, NotificationVolume, SpeakingText, Torch
-
-## Algılayıcı, ağ ve cihaz durumu
-
-Telefonda yapılabilir.
-
-- **Tetikleyici:** ActivityRecognition, Sleep, Sensor, CellTower, CellConnectionTypeChange, SignalOnOff, SimChange, NetworkRoamingChanged, DataOnOff, DataUsed, IpAddressChange, USBTethering, BluetoothBeacon, AutoRotateChange, AutoSyncChange, AccessibilityServiceState, SystemSetting, Weather
-- **Eylem:** SensorRead, GetLightLevel, GetDataUsed, WifiSSIDScan, SetLocationUpdateRate
-- **Kısıt:** SensorValue, LightLevel, ProximitySensor, FaceUpDown, CellTower, SignalOnOff, IsRoaming, RoamingOnOff, DataOnOff, DataUsed, IpAddress, USBTethering, UsbDeviceConnected, WifiHotSpot, Brightness, LocationMode, SystemSetting, AccessibilityServiceState
+| **Toplam** | 51 | 110 | 17 | 178 |
 
 ## Ekranı okuma ve kullanma
 

@@ -117,3 +117,14 @@ Hepsi `C:\Users\Mustafa\mustafadroid-tools` altında; bilgisayardaki mevcut Node
 - **Kontroller:** 51/51 test, lint hatası yok; her parçanın kod karşılığı tarandı.
 - **Yapılmadı:** 0.4.0 cihazda çalıştırılmadı.
 - SHA-256 `bc0da68c8948a0ae54e85eecc1fc024a9e5d527d3cdbb13521ee69e5c1f8ae28`. Drive'daki `mustafadroid.apk` bu sürümle değiştirildi.
+
+### Sürüm 0.5.0 (04:09'de tamamlandı)
+- **Sayılar:** 89 tetikleyici, 139 eylem, 76 kısıt.
+- **Arama ve mesaj:** arayana göre tetikleme, gönderilen ve veri SMS'i, SMS iletme, WhatsApp mesajı, sohbet açma, arama kaydı, e-posta bildirimi, bildirimleri okuma ve erteleme, sabit bildirime düğme.
+- **Kamera ve ses:** fotoğraf, video, ses kaydı, ses düzeyi, duvar kâğıdı, zil sesi; çekilen fotoğraf, ekran görüntüsü, kulaklık düğmesi ve çalan şarkı tetikleyicileri.
+- **Algılayıcı ve ağ:** yürüme/koşma/araç ve uyku tahmini, hava durumu, baz istasyonu, mobil ağ, SIM, dolaşım, veri kullanımı, IP, Bluetooth yayını, sistem ayarı.
+- **Bilinen sınırlar:** kamera ve mikrofon için kısa süre ekran açılır; ertelenen bildirim yalnız kopya olarak gösterilebilir (Android geri getirmeye izin vermiyor); yoklamayla izlenen durumlar telefon uykudayken geç fark edilir; hareket ve uyku tahmindir.
+- Hava durumu için open-meteo.com kullanıldı: anahtar ve hesap istemiyor.
+- **Kontroller:** 56/56 test, lint hatası yok; her parçanın kod karşılığı tarandı.
+- **Yapılmadı:** 0.5.0 cihazda çalıştırılmadı.
+- SHA-256 `89d7fd8ebe7dea52eb028631e100ca18242d1c0e1e137dd84fb53970038339a3`. Drive'daki `mustafadroid.apk` bu sürümle değiştirildi.

@@ -174,17 +174,17 @@ class CoreTest {
         val scheduled = setOf("time", "interval", "manual", "monthly", "date", "sun", "calendar", "note")
         for (d in Catalog.all.filter { it.kind == Kind.TRIGGER && it.type !in scheduled }) {
             val t = sample(d)
-            val up = t["op"] == "above"
+            val up = t["op"] != "below"
             val level = t["level"].toLongOrNull() ?: 0
             val e = Event(d.type, t.params + mapOf("app_package" to "x", "bt_name" to "x", "var_name" to "x", "not_text" to "x", "sms_from" to "x", "sms_text" to "x",
-                "intent_action" to "x", "shared_text" to "x", "macro_id" to "x", "group_id" to t.id, "mode" to "x", "previous" to "$level", "level" to if (d.type == "stopwatch") "$level" else "${if (up) level + 1 else level - 1}"))
+                "intent_action" to "x", "shared_text" to "x", "macro_id" to "x", "group_id" to t.id, "item_id" to t.id, "mode" to "x", "sms_to" to "x", "sms_port" to "x", "call_name" to "x", "setting_value" to "x", "previous" to "$level", "level" to if (d.type == "stopwatch") "$level" else "${if (up) level + 1 else level - 1}"))
             assertTrue(d.type, Rules.matches(t, e))
         }
         for (d in Catalog.all.filter { it.kind == Kind.CONSTRAINT }) {
             val c = sample(d)
             val s = DeviceState(LocalDateTime.of(2026, 1, 5, 12, 0), 50, charging = true, screenOn = true, vars = mapOf("x" to "x"), event = Event("time", mapOf("trigger_type" to "x")), fill = { "x" }, fact = {
                 when (it.substringBefore(':')) {
-                    "foreground_app", "ssid", "screen_text", "mode" -> "x"; "notifications", "calendar" -> "x\tx"; "location" -> "41.0,29.0"; "since_run" -> null
+                    "foreground_app", "ssid", "screen_text", "mode", "ip", "setting" -> "x"; "sensor", "brightness", "data_used" -> "99999"; "notifications", "calendar" -> "x\tx"; "location" -> "41.0,29.0"; "since_run" -> null
                     "battery_temp", "volume", "uptime", "stopwatch" -> "99"; else -> c["state"]
                 }
             })
@@ -271,6 +271,29 @@ class CoreTest {
         val m = Macro("a", triggers = listOf(item("trigger_group", "items" to Nested.encode(listOf(item("macro_finished", "macro" to target.id))))), actions = listOf(item("macro_run", "macro" to target.id)))
         val (t2, m2) = Backup.decode(Backup.encode(listOf(target, m)))
         assertEquals(t2.id, m2.actions[0]["macro"]); assertEquals(t2.id, Nested.decode(m2.triggers[0]["items"])[0]["macro"])
+    }
+    @Test fun activityNeedsTwoSameGuesses() {
+        assertEquals("walking", ActivityGuess.classify(90, null)); assertEquals("running", ActivityGuess.classify(160, 3.0)); assertEquals("vehicle", ActivityGuess.classify(0, 12.0)); assertEquals("still", ActivityGuess.classify(0, null))
+        val g = ActivityGuess(); assertNull(g.update(0, null)); assertNull("ilk durum olay değil", g.update(0, null)); assertNull(g.update(100, null)); assertEquals("walking", g.update(100, null)); assertNull(g.update(100, null))
+        assertNull(g.update(0, null)); assertNull("tek ölçüm yetmez", g.update(100, null))
+    }
+    @Test fun sleepStartsOnlyInsideWindow() {
+        val t = item("sleep", "minutes" to "45", "from" to "22:00", "to" to "08:00"); val day = tuesday.toLocalDate()
+        assertEquals(day.atTime(23, 45), sleepMoment(day.atTime(23, 0), t)); assertEquals(day.atTime(22, 0), sleepMoment(day.atTime(20, 0), t))
+        assertEquals(day.atTime(1, 45), sleepMoment(day.atTime(1, 0), t)); assertEquals(day.atTime(22, 0), sleepMoment(day.atTime(7, 30), t)); assertNull(sleepMoment(day.atTime(1, 0), item("sleep")))
+    }
+    @Test fun weatherAnswerIsRead() {
+        val w = Weather.parse("""{"current":{"temperature_2m":-3.4,"relative_humidity_2m":81,"precipitation":0.2,"weather_code":95,"wind_speed_10m":14.6}}""")
+        assertEquals("storm", w.state); assertTrue(w.holds(item("weather", "what" to "rain"))); assertTrue(w.holds(item("weather", "what" to "below", "level" to "0"))); assertFalse(w.holds(item("weather", "what" to "snow")))
+        assertEquals("fırtınalı", Compute.json(w.json(), "durum")); assertThrows(IllegalStateException::class.java) { Weather.parse("<html>") }
+        assertTrue("konum yuvarlanmalı", "latitude=41.01&longitude=28.98" in Weather.url(Place(41.00821, 28.97843)))
+    }
+    @Test fun callerFilter() {
+        fun call(from: String, number: String, name: String = "") = Rules.matches(item("call", "state" to "ringing", "from" to from), Event("call", mapOf("state" to "ringing", "call_number" to number, "call_name" to name)))
+        assertTrue(call("", "")); assertTrue(call("0555 111 22 33", "+905551112233")); assertTrue(call("ayşe", "+905551112233", "Ayşe Teyze")); assertFalse(call("0555 111 22 33", "")); assertFalse(call("Ali", "+905551112233", "Ayşe"))
+    }
+    @Test fun optionalFieldAsksItsAccess() {
+        assertEquals(listOf(Access.PHONE_STATE), Catalog.accesses(Kind.TRIGGER, item("call", "state" to "ringing"))); assertEquals(setOf(Access.PHONE_STATE, Access.CALL_LOG), Catalog.accesses(Kind.TRIGGER, item("call", "from" to "Ali")).toSet())
     }
     @Test fun sunTimesForIstanbul() {
         val zone = java.time.ZoneId.of("Europe/Istanbul"); val ist = Place(41.0082, 28.9784)

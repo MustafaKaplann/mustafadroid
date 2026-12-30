@@ -2,10 +2,10 @@ package com.mustafadroid.app.core
 
 enum class Kind(val title: String) { TRIGGER("Tetikleyiciler"), ACTION("Eylemler"), CONSTRAINT("Kısıtlar") }
 
-enum class FieldKind { TEXT, NUMBER, TIME, DAYS, CHOICE, APP, MACRO, DATE, PLACE, ITEMS, TRIGGER_TYPE }
+enum class FieldKind { TEXT, NUMBER, TIME, DAYS, CHOICE, APP, MACRO, DATE, PLACE, ITEMS, TRIGGER_TYPE, CELL, SOUND, IMAGE, SHORTCUT }
 
 /** Bir özelliğin çalışması için kullanıcının vermesi gereken erişim. */
-enum class Access { NOTIFICATION_LISTENER, USAGE, WRITE_SETTINGS, OVERLAY, DND, BLUETOOTH, PHONE_STATE, CALL, ANSWER, LOCATION, SMS_RECEIVE, SMS_SEND, ACCESSIBILITY, CALENDAR, CONTACTS }
+enum class Access { NOTIFICATION_LISTENER, USAGE, WRITE_SETTINGS, OVERLAY, DND, BLUETOOTH, PHONE_STATE, CALL, ANSWER, LOCATION, SMS_RECEIVE, SMS_SEND, ACCESSIBILITY, CALENDAR, CONTACTS, CALL_LOG, SMS_READ, MEDIA, CAMERA, MICROPHONE, ACTIVITY, BEACON }
 
 data class Field(
     val key: String,
@@ -20,6 +20,8 @@ data class Field(
     /** [FieldKind.ITEMS] için: içine konabilecek parçaların türü. */
     val of: Kind = Kind.TRIGGER,
     val single: Boolean = false,
+    /** Yalnız bu alan doldurulursa gereken erişim. */
+    val access: Access? = null,
 )
 
 data class Def(
@@ -141,7 +143,9 @@ object Catalog {
         trigger("app_closed", "Uygulamadan çıkınca", "Uygulama ve arama", Field("package", "Uygulama", FieldKind.APP), access = Access.USAGE),
         trigger("package", "Uygulama kurulunca veya silinince", "Uygulama ve arama", state("installed" to "Kurulunca", "removed" to "Silinince", "updated" to "Güncellenince")),
         trigger("call", "Telefon araması", "Uygulama ve arama",
-            state("ringing" to "Çalınca", "outgoing" to "Ben arayınca", "active" to "Görüşme başlayınca", "ended" to "Görüşme bitince", "missed" to "Cevapsız kalınca"), access = Access.PHONE_STATE),
+            state("ringing" to "Çalınca", "outgoing" to "Ben arayınca", "active" to "Görüşme başlayınca", "ended" to "Görüşme bitince", "missed" to "Cevapsız kalınca"),
+            Field("from", "Numara veya kişi adı (boş: hepsi)", required = false, access = Access.CALL_LOG), access = Access.PHONE_STATE,
+            hint = "Kişi adı yazarsan Kişiler izni de gerekir; numara her zaman çalışır."),
 
         trigger("manual", "Elle veya kısayolla", "Elle", hint = "Kendiliğinden çalışmaz. Makronun menüsünden çalıştırabilir, ana ekrana kısayol koyabilir ya da başka bir makrodan çağırabilirsin."),
         trigger("tile", "Hızlı ayar kutucuğu", "Elle", hint = "Bildirim panelini düzenleyip \"mustafadroid\" kutucuğunu eklemen gerekir."),
@@ -311,7 +315,7 @@ object Catalog {
             state("on" to "Bu uygulama açık", "off" to "Bu uygulama açık değil"), access = Access.USAGE),
         constraint("variable", "Değişken", "Uygulama ve değişken", variable("name", "Değişken adı"),
             Field("op", "Karşılaştırma", FieldKind.CHOICE, "=", compareOps), text("value", "Değer", required = false)),
-    ) + flowTriggers() + flowActions() + flowConstraints()
+    ) + flowTriggers() + flowActions() + flowConstraints() + deviceTriggers() + deviceActions() + deviceConstraints()
 
     /** Yürütücünün kendisinin yorumladığı, tek başına denenemeyen eylemler. */
     val flow = setOf("wait", "if", "elseif", "else", "endif", "loop", "while", "endloop", "break", "continue", "stop",
@@ -327,7 +331,7 @@ object Catalog {
         // Ağ adı yazılmadıysa Wi-Fi için konum izni gerekmez.
         if (item.type == "wifi" && item["ssid"].isBlank()) return emptyList()
         val def = find(kind, item.type) ?: return emptyList()
-        return def.accesses + def.fields.filter { it.kind == FieldKind.ITEMS }.flatMap { f -> Nested.decode(item[f.key]).filter { it.enabled }.flatMap { accesses(f.of, it) } }
+        return def.accesses + def.fields.mapNotNull { f -> f.access?.takeIf { item[f.key].isNotBlank() } } + def.fields.filter { it.kind == FieldKind.ITEMS }.flatMap { f -> Nested.decode(item[f.key]).filter { it.enabled }.flatMap { accesses(f.of, it) } }
     }
 
     fun accesses(m: Macro): Set<Access> = parts(m).flatMap { (kind, items) -> items.filter { it.enabled }.flatMap { accesses(kind, it) } }.toSet()
@@ -383,6 +387,7 @@ object Catalog {
                 v.isBlank() -> null
                 f.kind == FieldKind.CHOICE -> f.options.firstOrNull { it.first == v }?.second ?: v
                 f.kind == FieldKind.DAYS -> daysText(v)
+                f.kind == FieldKind.SOUND || f.kind == FieldKind.IMAGE || f.kind == FieldKind.SHORTCUT -> "seçildi"
                 f.kind == FieldKind.ITEMS -> Nested.decode(v).joinToString(" + ") { find(f.of, it.type)?.title ?: it.type }
                 f.kind == FieldKind.TRIGGER_TYPE -> find(Kind.TRIGGER, v)?.title ?: v
                 f.kind == FieldKind.APP || f.kind == FieldKind.MACRO -> name(f.kind, v)

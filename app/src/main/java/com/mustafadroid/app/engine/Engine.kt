@@ -50,7 +50,7 @@ object Engine {
         context = app.applicationContext
         store = Store(context)
         actions = DeviceActions(context)
-        facts = DeviceFacts(context)
+        facts = DeviceFacts(context, scope)
         overlays = Overlays(context)
         scope.launch { combine(store.macros, store.paused, store.settings) { _, _, _ -> active() }.distinctUntilChanged().collect { refresh() } }
         scope.launch { fire(Event("app_started")) }
@@ -88,6 +88,21 @@ object Engine {
         }
     }
 
+    suspend fun weather(place: String) = actions.weather(place)
+
+    /** Ekran kapanınca uyku sayacı başlar; bildirimle ekranın yanıp sönmesi sayacı bozmaz, kilidin açılması bozar. */
+    @Volatile private var screenOff: LocalDateTime? = null
+    private val asleep = ConcurrentHashMap.newKeySet<String>()
+    fun screenOff() { if (screenOff == null) { screenOff = LocalDateTime.now(); if (uses("sleep")) refresh() } }
+    fun awake() {
+        if (screenOff == null) return
+        screenOff = null
+        val woke = items("sleep").filter { it.id in asleep }
+        asleep.clear()
+        woke.filter { it["state"] == "off" }.forEach { fire(Event("sleep", mapOf("item_id" to it.id))) }
+        if (uses("sleep")) refresh()
+    }
+
     fun cancel(id: String) { running[id]?.cancel() }
 
     /** Kendiliğinden çalışabilecek makrolar. */
@@ -120,7 +135,7 @@ object Engine {
             val events = calendarEvents(now)
             calendar.flatMap { t -> events.mapNotNull { it.moment(t) } }.filter { it > now } + now.toLocalDate().plusDays(1).atTime(0, 5)
         }
-        val next = (times + listOfNotNull(Rules.nextTime(watched(), now))).minOrNull()
+        val next = (times + screenOff?.let { off -> items("sleep").mapNotNull { sleepMoment(off, it) }.filter { it > now } }.orEmpty() + listOfNotNull(Rules.nextTime(watched(), now))).minOrNull()
         val ms = System.currentTimeMillis()
         val watch = items("stopwatch").mapNotNull { t -> t["level"].toLongOrNull()?.let { stopwatch(t["name"].trim()).reaches(it, ms) } }.minOrNull()
         val watchIntent = PendingIntent.getBroadcast(context, 2, Intent(context, AlarmReceiver::class.java).putExtra(EXTRA_WATCH, watch ?: 0L), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
@@ -140,6 +155,9 @@ object Engine {
 
     fun onAlarm(planned: LocalDateTime) {
         dispatch(Event("time")) { Rules.dueAt(it, planned) }
+        screenOff?.let { off ->
+            items("sleep").filter { sleepMoment(off, it) == planned }.forEach { asleep += it.id; if (it["state"] == "on") fire(Event("sleep", mapOf("item_id" to it.id))) }
+        }
         if (uses("calendar")) calendarEvents(planned).forEach { e -> dispatch(Event("calendar", e.data())) { it.type == "calendar" && e.moment(it) == planned } }
     }
 
