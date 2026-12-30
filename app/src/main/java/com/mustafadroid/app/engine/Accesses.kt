@@ -30,6 +30,8 @@ object Accesses {
         Access.SMS_RECEIVE -> "SMS alma"
         Access.SMS_SEND -> "SMS gönderme"
         Access.ACCESSIBILITY -> "Erişilebilirlik (ekranı kullanma)"
+        Access.CALENDAR -> "Takvim"
+        Access.CONTACTS -> "Kişiler"
     }
 
     fun reason(a: Access) = when (a) {
@@ -46,6 +48,8 @@ object Accesses {
         Access.SMS_RECEIVE -> "Gelen SMS'in göndereni ve metniyle makro başlatmak için. Eski mesajların okunmaz."
         Access.SMS_SEND -> "\"SMS gönder\" eylemi için. Ücretli olabilir."
         Access.ACCESSIBILITY -> "Ekrana dokunma, ekranı okuma ve ses tuşu için. Çok geniş bir yetki; yalnız bu parçaları kullanıyorsan ver. Ayarlarda Yüklü uygulamalar altında mustafadroid'i aç."
+        Access.CALENDAR -> "Takvim olayına göre makro başlatmak, olayları okumak ve eklemek için."
+        Access.CONTACTS -> "Kişilerin adını ve numarasını makroda kullanmak için."
     }
 
     /** Ayar ekranı yerine sistem penceresiyle istenen izinler; yoksa boş. Konumda sıradaki adımı verir. */
@@ -56,6 +60,8 @@ object Accesses {
         Access.ANSWER -> listOf(Manifest.permission.ANSWER_PHONE_CALLS)
         Access.SMS_RECEIVE -> listOf(Manifest.permission.RECEIVE_SMS)
         Access.SMS_SEND -> listOf(Manifest.permission.SEND_SMS)
+        Access.CALENDAR -> listOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)
+        Access.CONTACTS -> listOf(Manifest.permission.READ_CONTACTS)
         // Android 12, kesin konumu yaklaşık konumla birlikte istemeyi; 11 ise arka planı ayrı istemeyi şart koşuyor.
         Access.LOCATION -> if (!foregroundLocation(c)) listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
             else if (Build.VERSION.SDK_INT >= 29) listOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION) else emptyList()
@@ -76,7 +82,7 @@ object Accesses {
         Access.LOCATION -> foregroundLocation(c) && (Build.VERSION.SDK_INT < 29 || has(c, Manifest.permission.ACCESS_BACKGROUND_LOCATION))
         Access.ACCESSIBILITY -> Settings.Secure.getString(c.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty().split(':')
             .any { ComponentName.unflattenFromString(it) == ComponentName(c, UiService::class.java) }
-        Access.BLUETOOTH, Access.PHONE_STATE, Access.CALL, Access.ANSWER, Access.SMS_RECEIVE, Access.SMS_SEND -> runtime(c, a).all { has(c, it) }
+        Access.BLUETOOTH, Access.PHONE_STATE, Access.CALL, Access.ANSWER, Access.SMS_RECEIVE, Access.SMS_SEND, Access.CALENDAR, Access.CONTACTS -> runtime(c, a).all { has(c, it) }
     }
 
     fun settings(c: Context, a: Access): Intent {
@@ -88,7 +94,7 @@ object Accesses {
             Access.OVERLAY -> Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pkg)
             Access.DND -> Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
             Access.ACCESSIBILITY -> Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-            Access.BLUETOOTH, Access.PHONE_STATE, Access.CALL, Access.ANSWER, Access.LOCATION, Access.SMS_RECEIVE, Access.SMS_SEND -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg)
+            Access.BLUETOOTH, Access.PHONE_STATE, Access.CALL, Access.ANSWER, Access.LOCATION, Access.SMS_RECEIVE, Access.SMS_SEND, Access.CALENDAR, Access.CONTACTS -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg)
         }
     }
 }

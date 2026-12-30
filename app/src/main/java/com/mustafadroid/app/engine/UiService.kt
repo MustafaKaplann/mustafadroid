@@ -28,6 +28,7 @@ class UiService : AccessibilityService() {
         live = this
         scope.launch { Engine.store.macros.collect { listenAsNeeded() } }
         scope.launch { Engine.store.paused.collect { listenAsNeeded() } }
+        scope.launch { Engine.changes.collect { listenAsNeeded() } }
     }
 
     override fun onDestroy() {

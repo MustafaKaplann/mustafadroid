@@ -13,14 +13,16 @@ class CoreTest {
 
     private class FakeHost(val fail: Boolean = false) : Host {
         val done = mutableListOf<String>(); val logs = mutableListOf<String>(); val v = mutableMapOf<String, String>()
-        override suspend fun perform(action: Item) {
+        override suspend fun perform(action: Item): Map<String, String> {
             if (fail && action.type == "vibrate") error("bozuk"); done += action["text"].ifEmpty { action.type }
+            return if (action.type == "wait_event") mapOf("gelen" to "olay") else emptyMap()
         }
         override fun values() = mapOf("battery" to "15")
         override fun getVars() = v
         override fun setVar(name: String, value: String) { v[name] = value }
         override fun removeVar(name: String) { v.remove(name) }
         override fun log(message: String) { logs += message }
+        override fun allows(constraints: List<Item>) = constraints.all { it["state"] == "on" }
     }
     private fun run(vararg a: Item, host: FakeHost = FakeHost(), event: Event = Event("test")) =
         host.also { runBlocking { Runner.run(a.toList(), event, it) } }
@@ -168,26 +170,107 @@ class CoreTest {
     /** Katalogdaki her tetikleyici ve kısıt, kurallarda gerçekten karşılanıyor olmalı. */
     @Test fun everyCatalogPartIsHandled() {
         fun sample(d: Def) = Catalog.create(d).let { i -> i.copy(params = i.params.mapValues { (k, v) ->
-            if (d.fields.first { it.key == k }.kind == FieldKind.PLACE) "41.0,29.0" else v.ifEmpty { "x" } }) }
-        val scheduled = setOf("time", "interval", "manual", "monthly", "date", "sun")
+            when (d.fields.first { it.key == k }.kind) { FieldKind.PLACE -> "41.0,29.0"; FieldKind.ITEMS -> Nested.encode(listOf(item("charging", "state" to "on"))); else -> v.ifEmpty { "x" } } }) }
+        val scheduled = setOf("time", "interval", "manual", "monthly", "date", "sun", "calendar", "note")
         for (d in Catalog.all.filter { it.kind == Kind.TRIGGER && it.type !in scheduled }) {
             val t = sample(d)
             val up = t["op"] == "above"
             val level = t["level"].toLongOrNull() ?: 0
             val e = Event(d.type, t.params + mapOf("app_package" to "x", "bt_name" to "x", "var_name" to "x", "not_text" to "x", "sms_from" to "x", "sms_text" to "x",
-                "intent_action" to "x", "shared_text" to "x", "macro_id" to "x", "previous" to "$level", "level" to "${if (up) level + 1 else level - 1}"))
+                "intent_action" to "x", "shared_text" to "x", "macro_id" to "x", "group_id" to t.id, "mode" to "x", "previous" to "$level", "level" to if (d.type == "stopwatch") "$level" else "${if (up) level + 1 else level - 1}"))
             assertTrue(d.type, Rules.matches(t, e))
         }
         for (d in Catalog.all.filter { it.kind == Kind.CONSTRAINT }) {
             val c = sample(d)
-            val s = DeviceState(LocalDateTime.of(2026, 1, 5, 12, 0), 50, charging = true, screenOn = true, vars = mapOf("x" to "x")) {
+            val s = DeviceState(LocalDateTime.of(2026, 1, 5, 12, 0), 50, charging = true, screenOn = true, vars = mapOf("x" to "x"), event = Event("time", mapOf("trigger_type" to "x")), fill = { "x" }, fact = {
                 when (it.substringBefore(':')) {
-                    "foreground_app", "ssid", "screen_text" -> "x"; "notifications" -> "x\tx"; "location" -> "41.0,29.0"; "since_run" -> null
-                    "battery_temp", "volume", "uptime" -> "99"; else -> c["state"]
+                    "foreground_app", "ssid", "screen_text", "mode" -> "x"; "notifications", "calendar" -> "x\tx"; "location" -> "41.0,29.0"; "since_run" -> null
+                    "battery_temp", "volume", "uptime", "stopwatch" -> "99"; else -> c["state"]
                 }
-            }
+            })
             assertTrue(d.type, Rules.allows(c, s))
         }
+    }
+    @Test fun forEachWalksListsDictsAndLines() {
+        fun walk(list: String) = run(item("foreach", "list" to list, "item" to "x", "key" to "k"), item("toast", "text" to "{v=k}:{v=x}"), item("endloop"), item("toast", "text" to "son")).done
+        assertEquals(listOf("1:a", "2:b", "son"), walk("""["a","b"]""")); assertEquals(listOf("ad:Ali", "son"), walk("""{"ad":"Ali"}"""))
+        assertEquals(listOf("1:bir", "2:iki", "son"), walk("bir\n\niki")); assertEquals(listOf("son"), walk("")); assertEquals(listOf("son"), walk("[]"))
+        val h = run(item("foreach", "list" to "[1,2,3,4]", "item" to "x"), item("if", "left" to "{v=x}", "op" to "=", "right" to "2"), item("continue"), item("endif"),
+            item("if", "left" to "{v=x}", "op" to "=", "right" to "4"), item("break"), item("endif"), item("toast", "text" to "{v=x}"), item("endloop"))
+        assertEquals(listOf("1", "3"), h.done)
+    }
+    @Test fun gotoAndLabels() {
+        val h = run(item("label", "name" to "bas"), item("calc", "expr" to "{v=n}0/10+1", "var" to "n"), item("if", "left" to "{v=n}", "op" to "<", "right" to "3"), item("goto", "name" to "bas"), item("endif"), item("toast", "text" to "{v=n}"),
+            host = FakeHost().apply { v["n"] = "0" })
+        assertEquals(listOf("3"), h.done)
+        assertNotNull(Blocks.parse(listOf(item("goto", "name" to "yok"))).error)
+        assertNotNull("tekrarın içine atlanamaz", Blocks.parse(listOf(item("goto", "name" to "a"), item("loop"), item("label", "name" to "a"), item("endloop"))).error)
+        assertNotNull(Blocks.parse(listOf(item("label", "name" to "a"), item("label", "name" to "a"))).error)
+    }
+    @Test fun disabledGroupIsSkippedWhole() {
+        val inner = arrayOf(item("toast", "text" to "a"), item("group"), item("toast", "text" to "b"), item("endgroup"), item("toast", "text" to "c"), item("endgroup"), item("toast", "text" to "d"))
+        assertEquals(listOf("a", "b", "c", "d"), run(item("group"), *inner).done); assertEquals(listOf("d"), run(item("group").copy(enabled = false), *inner).done)
+        assertNotNull(Blocks.parse(listOf(item("group"))).error); assertNotNull(Blocks.parse(listOf(item("group"), item("endif"))).error)
+    }
+    @Test fun returnGivesValueAndWaitedDataIsUsable() {
+        assertEquals("15!", runBlocking { Runner.run(listOf(item("return", "value" to "{battery}!"), item("toast")), Event("test"), FakeHost()) })
+        assertEquals(listOf("wait_event", "olay"), run(item("wait_event"), item("toast", "text" to "{gelen}")).done)
+    }
+    @Test fun nestedItemsAreNotFilledFromOutside() {
+        val nested = Nested.encode(listOf(item("compare", "left" to "{battery}", "state" to "on")))
+        assertEquals(listOf("evet"), run(item("if", "left" to "1", "op" to "=", "right" to "2", "when" to nested), item("toast", "text" to "evet"), item("endif")).done)
+        assertEquals("{battery}", Nested.decode(nested)[0]["left"]); assertTrue(Nested.decode("bozuk").isEmpty())
+    }
+    @Test fun listsAndDicts() {
+        fun l(op: String, t: String, v: String = "", i: String = "") = Lists.list(op, t, v, i).let { it.changed ?: it.value }
+        assertEquals("""["a"]""", l("add", "", "a")); assertEquals("""["x","a"]""", l("add", """["a"]""", "x", "1")); assertEquals("""["2","10"]""", l("sort", """["10","2"]"""))
+        assertEquals("b", l("get", """["a","b"]""", i = "2")); assertEquals("0", l("find", """["a"]""", "z")); assertEquals("a-b", l("join", """["a","b"]""", "-"))
+        assertEquals("""["a","b"]""", l("split", "a, b", ",")); assertEquals("""["b"]""", l("remove", """["a","b"]""", i = "1"))
+        for (i in listOf("0", "3", "", "x")) assertThrows(IllegalStateException::class.java) { l("get", """["a","b"]""", i = i) }
+        assertThrows(IllegalStateException::class.java) { l("add", "düz metin", "a") }
+        val d = Lists.dict("set", "", "ad", "Ali \"x\"").changed!!
+        assertEquals("Ali \"x\"", Lists.dict("get", d, "ad", "").value); assertEquals("hayır", Lists.dict("has", d, "yok", "").value); assertEquals("""["ad"]""", Lists.dict("keys", d, "", "").value)
+        val h = run(item("list", "name" to "l", "op" to "add", "value" to "{battery}"), item("list", "name" to "l", "op" to "count", "var" to "n")); assertEquals(mapOf("l" to """["15"]""", "n" to "1"), h.v)
+    }
+    @Test fun encryption() {
+        val a = Secrets.apply("encrypt", "gizli çay", "parola"); assertNotEquals(a, Secrets.apply("encrypt", "gizli çay", "parola"))
+        assertEquals("gizli çay", Secrets.apply("decrypt", a, "parola"))
+        for ((t, p) in listOf(a to "yanlış", "AAAA" to "parola", "%%" to "parola", a to "")) assertThrows(IllegalStateException::class.java) { Secrets.apply("decrypt", t, p) }
+        assertEquals("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", Secrets.apply("sha256", "abc", ""))
+    }
+    @Test fun triggerGroupNeedsAllWithinWindow() {
+        val a = item("shake"); val b = item("widget"); val g = GroupTracker()
+        fun group(ordered: String) = item("trigger_group", "items" to Nested.encode(listOf(a, b)), "seconds" to "10", "ordered" to ordered)
+        val any = group("no"); assertFalse(g.hit(any, b, 0)); assertTrue(g.hit(any, a, 9_000)); assertFalse("sayım sıfırlanmalı", g.hit(any, b, 9_100)); assertFalse("süre doldu", g.hit(any, a, 30_000))
+        val ordered = group("yes"); assertFalse(g.hit(ordered, b, 0)); assertFalse(g.hit(ordered, a, 1)); assertTrue(g.hit(ordered, b, 2))
+        assertEquals(listOf("shake", "widget"), any.withChildren().map { it.type })
+    }
+    @Test fun stopwatchCounts() {
+        val w = Stopwatch().start(1_000); assertEquals(5_000, w.elapsed(6_000)); assertEquals(61_000L, w.reaches(60, 6_000)); assertNull(w.reaches(5, 6_000))
+        val s = w.stop(6_000); assertEquals(5_000, s.elapsed(99_000)); assertNull(s.reaches(60, 99_000)); assertEquals(155_000L, s.start(100_000).reaches(60, 100_000)); assertEquals(s, Stopwatch.parse(s.toString())); assertEquals(Stopwatch(), Stopwatch.parse("x"))
+    }
+    @Test fun calendarMoments() {
+        val e = CalendarEvent("Diş randevusu", tuesday, tuesday.plusHours(1), "Kişisel")
+        assertEquals(tuesday.minusMinutes(10), e.moment(item("calendar", "state" to "on", "minutes" to "10", "contains" to "randevu"))); assertEquals(tuesday.plusHours(1), e.moment(item("calendar", "state" to "off")))
+        assertNull(e.moment(item("calendar", "contains" to "toplantı"))); assertNull(e.moment(item("calendar", "calendar" to "Okul")))
+    }
+    @Test fun constraintGroupsAndNotes() {
+        val s = DeviceState(tuesday, 50, charging = true, screenOn = false)
+        val yes = item("charging", "state" to "on"); val no = item("charging", "state" to "off")
+        fun g(mode: String, vararg i: Item) = Rules.allows(item("group", "mode" to mode, "items" to Nested.encode(i.toList())), s)
+        assertTrue(g("any", yes, no)); assertFalse(g("all", yes, no)); assertFalse(g("none", yes, no)); assertTrue(g("none", no)); assertFalse("boş grup serbest bırakmaz", g("all"))
+        assertFalse("not, biri yeter kipinde sayılmaz", Rules.allows(Macro("x", constraints = listOf(item("note"), no), anyConstraint = true), s)); assertTrue(Rules.allows(Macro("x", constraints = listOf(item("note"))), s))
+    }
+    @Test fun nestedPartsAreValidatedAndCounted() {
+        val bad = Nested.encode(listOf(item("time", "time" to "99:99", "days" to "1"))); val def = Catalog.find(Kind.TRIGGER, "trigger_group")!!
+        assertNotNull(Catalog.validate(def, mapOf("items" to bad, "seconds" to "5", "ordered" to "no"))); assertNotNull(Catalog.validate(def, mapOf("items" to "", "seconds" to "5", "ordered" to "no")))
+        assertEquals(listOf(Access.BLUETOOTH), Catalog.accesses(Kind.ACTION, item("wait_event", "items" to Nested.encode(listOf(item("bluetooth", "state" to "on"))))))
+    }
+    @Test fun backupRelinksNestedMacros() {
+        val target = Macro("hedef", triggers = listOf(item("manual")), actions = listOf(item("home")))
+        val m = Macro("a", triggers = listOf(item("trigger_group", "items" to Nested.encode(listOf(item("macro_finished", "macro" to target.id))))), actions = listOf(item("macro_run", "macro" to target.id)))
+        val (t2, m2) = Backup.decode(Backup.encode(listOf(target, m)))
+        assertEquals(t2.id, m2.actions[0]["macro"]); assertEquals(t2.id, Nested.decode(m2.triggers[0]["items"])[0]["macro"])
     }
     @Test fun sunTimesForIstanbul() {
         val zone = java.time.ZoneId.of("Europe/Istanbul"); val ist = Place(41.0082, 28.9784)

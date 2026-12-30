@@ -2,10 +2,10 @@ package com.mustafadroid.app.core
 
 enum class Kind(val title: String) { TRIGGER("Tetikleyiciler"), ACTION("Eylemler"), CONSTRAINT("Kısıtlar") }
 
-enum class FieldKind { TEXT, NUMBER, TIME, DAYS, CHOICE, APP, MACRO, DATE, PLACE }
+enum class FieldKind { TEXT, NUMBER, TIME, DAYS, CHOICE, APP, MACRO, DATE, PLACE, ITEMS, TRIGGER_TYPE }
 
 /** Bir özelliğin çalışması için kullanıcının vermesi gereken erişim. */
-enum class Access { NOTIFICATION_LISTENER, USAGE, WRITE_SETTINGS, OVERLAY, DND, BLUETOOTH, PHONE_STATE, CALL, ANSWER, LOCATION, SMS_RECEIVE, SMS_SEND, ACCESSIBILITY }
+enum class Access { NOTIFICATION_LISTENER, USAGE, WRITE_SETTINGS, OVERLAY, DND, BLUETOOTH, PHONE_STATE, CALL, ANSWER, LOCATION, SMS_RECEIVE, SMS_SEND, ACCESSIBILITY, CALENDAR, CONTACTS }
 
 data class Field(
     val key: String,
@@ -17,6 +17,9 @@ data class Field(
     val range: LongRange = 0L..Int.MAX_VALUE.toLong(),
     /** Alan bir değişkenin adıysa sihirli metin önerilmez. */
     val isName: Boolean = false,
+    /** [FieldKind.ITEMS] için: içine konabilecek parçaların türü. */
+    val of: Kind = Kind.TRIGGER,
+    val single: Boolean = false,
 )
 
 data class Def(
@@ -32,40 +35,42 @@ data class Def(
 /** Uygulamanın bildiği bütün parçalar. Düzenleme ekranı buradan üretilir. */
 object Catalog {
     private val days = Field("days", "Günler", FieldKind.DAYS, "1234567")
-    private fun percent(key: String, label: String, default: String) =
+    internal fun percent(key: String, label: String, default: String) =
         Field(key, label, FieldKind.NUMBER, default, range = 0L..100L)
-    private fun number(key: String, label: String, default: String, range: LongRange) = Field(key, label, FieldKind.NUMBER, default, range = range)
-    private fun state(vararg options: Pair<String, String>) = Field("state", "Durum", FieldKind.CHOICE, options.first().first, options.toList())
-    private fun onOff(on: String = "Açık", off: String = "Kapalı") = state("on" to on, "off" to off)
-    private fun text(key: String, label: String, required: Boolean = true, default: String = "") = Field(key, label, default = default, required = required)
-    private fun variable(key: String = "var", label: String = "Sonucu şu değişkene yaz", required: Boolean = true) =
+    internal fun number(key: String, label: String, default: String, range: LongRange) = Field(key, label, FieldKind.NUMBER, default, range = range)
+    internal fun state(vararg options: Pair<String, String>) = Field("state", "Durum", FieldKind.CHOICE, options.first().first, options.toList())
+    internal fun onOff(on: String = "Açık", off: String = "Kapalı") = state("on" to on, "off" to off)
+    internal fun text(key: String, label: String, required: Boolean = true, default: String = "") = Field(key, label, default = default, required = required)
+    internal fun variable(key: String = "var", label: String = "Sonucu şu değişkene yaz", required: Boolean = true) =
         Field(key, label, required = required, isName = true)
-    private val stream = Field("stream", "Ses türü", FieldKind.CHOICE, "music", listOf("music" to "Medya", "ring" to "Zil", "notification" to "Bildirim", "alarm" to "Alarm"))
+    internal val stream = Field("stream", "Ses türü", FieldKind.CHOICE, "music", listOf("music" to "Medya", "ring" to "Zil", "notification" to "Bildirim", "alarm" to "Alarm"))
     private val ringerOptions = arrayOf("normal" to "Sesli", "vibrate" to "Titreşim", "silent" to "Sessiz")
     private val orientation = arrayOf("portrait" to "Dikey", "landscape" to "Yatay")
-    private val compareOps = listOf("=" to "eşit", "!=" to "eşit değil", ">" to "büyük", "<" to "küçük", "contains" to "içeriyor")
-    private val condition = listOf(
+    internal val compareOps = listOf("=" to "eşit", "!=" to "eşit değil", ">" to "büyük", "<" to "küçük", "contains" to "içeriyor")
+    internal val condition = listOf(
         text("left", "Değer", default = "{battery}"),
         Field("op", "Karşılaştırma", FieldKind.CHOICE, "=", compareOps),
         text("right", "Karşılaştırılan", required = false))
-    private val macro = Field("macro", "Makro", FieldKind.MACRO)
+    /** Kısıt seçilirse karşılaştırma yerine onlara bakılır. */
+    private val conditionOrWhen = condition + Field("when", "Ya da şu kısıtlara bak (seçersen karşılaştırma kullanılmaz)", FieldKind.ITEMS, required = false, of = Kind.CONSTRAINT)
+    internal val macro = Field("macro", "Makro", FieldKind.MACRO)
 
-    private fun trigger(type: String, title: String, group: String, vararg f: Field, access: Access? = null, hint: String = "") =
+    internal fun trigger(type: String, title: String, group: String, vararg f: Field, access: Access? = null, hint: String = "") =
         Def(Kind.TRIGGER, type, title, group, f.toList(), listOfNotNull(access), hint)
-    private fun action(type: String, title: String, group: String, vararg f: Field, access: List<Access> = emptyList(), hint: String = "") =
+    internal fun action(type: String, title: String, group: String, vararg f: Field, access: List<Access> = emptyList(), hint: String = "") =
         Def(Kind.ACTION, type, title, group, f.toList(), access, hint)
-    private fun constraint(type: String, title: String, group: String, vararg f: Field, access: Access? = null) =
+    internal fun constraint(type: String, title: String, group: String, vararg f: Field, access: Access? = null) =
         Def(Kind.CONSTRAINT, type, title, group, f.toList(), listOfNotNull(access))
 
-    private val place = Field("place", "Yer (enlem,boylam)", FieldKind.PLACE)
-    private val radius = number("radius", "Yarıçap (metre)", "200", 100L..50_000L)
+    internal val place = Field("place", "Yer (enlem,boylam)", FieldKind.PLACE)
+    internal val radius = number("radius", "Yarıçap (metre)", "200", 100L..50_000L)
     private val ssid = Field("ssid", "Wi-Fi adı (boş: hepsi)", required = false)
-    private val levelOp = Field("op", "Koşul", FieldKind.CHOICE, "above", listOf("above" to "Şundan fazla", "below" to "Şundan az"))
-    private val crossing = Field("op", "Yön", FieldKind.CHOICE, "above", listOf("above" to "Üstüne çıkınca", "below" to "Altına düşünce"))
-    private val ui = listOf(Access.ACCESSIBILITY)
+    internal val levelOp = Field("op", "Koşul", FieldKind.CHOICE, "above", listOf("above" to "Şundan fazla", "below" to "Şundan az"))
+    internal val crossing = Field("op", "Yön", FieldKind.CHOICE, "above", listOf("above" to "Üstüne çıkınca", "below" to "Altına düşünce"))
+    internal val ui = listOf(Access.ACCESSIBILITY)
     private const val LOCATION_HINT = "Konum izni \"Her zaman\" olmalı ve telefonun konumu açık olmalı."
 
-    private val overlay = listOf(Access.OVERLAY)
+    internal val overlay = listOf(Access.OVERLAY)
     private const val FILE_HINT = "Dosyalar İndirilenler/mustafadroid klasöründedir. Yalnız uygulamanın kendi yazdıklarına erişir; Android 10 ve sonrası gerekir."
     private const val SENSOR_HINT = "Ekran kapalıyken telefon uyursa algılanmayabilir."
 
@@ -244,18 +249,20 @@ object Catalog {
         action("del_var", "Değişken sil", "Değişkenler ve metin", variable("name", "Değişken adı")),
 
         action("wait", "Bekle", "Akış", number("seconds", "Süre (saniye)", "5", 1L..3600L)),
-        action("if", "Eğer", "Akış", *condition.toTypedArray()),
-        action("elseif", "Değilse eğer", "Akış", *condition.toTypedArray()),
+        action("if", "Eğer", "Akış", *conditionOrWhen.toTypedArray()),
+        action("elseif", "Değilse eğer", "Akış", *conditionOrWhen.toTypedArray()),
         action("else", "Değilse", "Akış"),
         action("endif", "Eğer sonu", "Akış"),
         action("loop", "Tekrarla", "Akış", number("count", "Kaç kez", "3", 0L..1000L)),
-        action("while", "Şart doğru oldukça tekrarla", "Akış", *condition.toTypedArray()),
+        action("while", "Şart doğru oldukça tekrarla", "Akış", *conditionOrWhen.toTypedArray()),
         action("endloop", "Tekrar sonu", "Akış"),
         action("break", "Tekrardan çık", "Akış"),
         action("continue", "Sonraki tekrara geç", "Akış"),
         action("stop", "Makroyu bitir", "Akış"),
         action("macro_run", "Başka makroyu çalıştır", "Akış", macro,
-            Field("wait", "Bitmesini", FieldKind.CHOICE, "no", listOf("no" to "Bekleme", "yes" to "Bekle"), required = false), hint = "Diğer makronun kısıtlarına bakılmaz."),
+            Field("wait", "Bitmesini", FieldKind.CHOICE, "no", listOf("no" to "Bekleme", "yes" to "Bekle"), required = false),
+            text("inputs", "Verilecek değerler, her satıra ad=değer", required = false), variable("var", "Döndürdüğü sonucu şu değişkene yaz", required = false),
+            hint = "Diğer makronun kısıtlarına bakılmaz. Verdiğin değerler o makroda {ad} olarak kullanılır. Sonuç istersen bitmesi beklenir."),
         action("macro_state", "Makroyu aç veya kapat", "Akış", macro, state("on" to "Aç", "off" to "Kapat", "toggle" to "Tersine çevir")),
         action("log", "Günlüğe yaz", "Akış", text("text", "Metin")),
 
@@ -304,10 +311,11 @@ object Catalog {
             state("on" to "Bu uygulama açık", "off" to "Bu uygulama açık değil"), access = Access.USAGE),
         constraint("variable", "Değişken", "Uygulama ve değişken", variable("name", "Değişken adı"),
             Field("op", "Karşılaştırma", FieldKind.CHOICE, "=", compareOps), text("value", "Değer", required = false)),
-    )
+    ) + flowTriggers() + flowActions() + flowConstraints()
 
     /** Yürütücünün kendisinin yorumladığı, tek başına denenemeyen eylemler. */
-    val flow = setOf("wait", "if", "elseif", "else", "endif", "loop", "while", "endloop", "break", "continue", "stop")
+    val flow = setOf("wait", "if", "elseif", "else", "endif", "loop", "while", "endloop", "break", "continue", "stop",
+        "foreach", "group", "endgroup", "label", "goto", "return", "note", "wait_event", "lock", "unlock")
 
     private val byKey = all.associateBy { it.kind to it.type }
     fun find(kind: Kind, type: String): Def? = byKey[kind to type]
@@ -318,7 +326,8 @@ object Catalog {
         if (kind == Kind.ACTION && item.type in setOf("volume", "volume_step") && item["stream"] !in setOf("ring", "notification")) return emptyList()
         // Ağ adı yazılmadıysa Wi-Fi için konum izni gerekmez.
         if (item.type == "wifi" && item["ssid"].isBlank()) return emptyList()
-        return find(kind, item.type)?.accesses.orEmpty()
+        val def = find(kind, item.type) ?: return emptyList()
+        return def.accesses + def.fields.filter { it.kind == FieldKind.ITEMS }.flatMap { f -> Nested.decode(item[f.key]).filter { it.enabled }.flatMap { accesses(f.of, it) } }
     }
 
     fun accesses(m: Macro): Set<Access> = parts(m).flatMap { (kind, items) -> items.filter { it.enabled }.flatMap { accesses(kind, it) } }.toSet()
@@ -339,6 +348,13 @@ object Catalog {
                 FieldKind.DATE -> if (parseDate(v) == null) return "${f.label}: örnek 05.01.2027"
                 FieldKind.PLACE -> if (Place.parse(v) == null) return "${f.label}: örnek 41.0082,28.9784"
                 FieldKind.CHOICE -> if (f.options.none { it.first == v }) return "${f.label}: geçersiz seçim"
+                FieldKind.ITEMS -> Nested.decode(v).let { list ->
+                    if (list.isEmpty()) return "${f.label}: seçim okunamadı"
+                    for (i in list) {
+                        val d = find(f.of, i.type)?.takeIf { it.type != "trigger_group" } ?: return "${f.label}: buraya konamaz"
+                        validate(d, i.params)?.let { return "${d.title}: $it" }
+                    }
+                }
                 else -> Unit
             }
         }
@@ -354,18 +370,21 @@ object Catalog {
                 val def = find(kind, i.type) ?: return "Bilinmeyen parça: ${i.type}"
                 validate(def, i.params)?.let { return "${def.title}: $it" }
             }
-        return Blocks.parse(macro.actions.filter { it.enabled }).error
+        return Blocks.parse(Runner.enabled(macro.actions)).error
     }
 
     /** [name] uygulama ve makro kimliklerini okunur ada çevirir. */
     fun summary(kind: Kind, item: Item, name: (FieldKind, String) -> String = { _, v -> v }): String {
         val def = find(kind, item.type) ?: return ""
-        return def.fields.mapNotNull { f ->
+        val byWhen = item["when"].isNotBlank()
+        return def.fields.filterNot { byWhen && it.key in setOf("left", "op", "right") }.mapNotNull { f ->
             val v = item[f.key]
             when {
                 v.isBlank() -> null
                 f.kind == FieldKind.CHOICE -> f.options.firstOrNull { it.first == v }?.second ?: v
                 f.kind == FieldKind.DAYS -> daysText(v)
+                f.kind == FieldKind.ITEMS -> Nested.decode(v).joinToString(" + ") { find(f.of, it.type)?.title ?: it.type }
+                f.kind == FieldKind.TRIGGER_TYPE -> find(Kind.TRIGGER, v)?.title ?: v
                 f.kind == FieldKind.APP || f.kind == FieldKind.MACRO -> name(f.kind, v)
                 else -> v
             }

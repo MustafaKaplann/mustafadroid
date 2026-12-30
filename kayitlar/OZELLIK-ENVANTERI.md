@@ -12,7 +12,7 @@ APK içindeki sınıf adlarından çıkarıldı (2026-12-22). Yalnızca isim lis
 - [ ] AndroidAutoTrigger
 - [ ] AndroidWearTrigger
 - [ ] AppActivityLaunchedTrigger
-- [ ] AppEnabledTrigger
+- [x] AppEnabledTrigger
 - [x] ApplicationInstalledRemovedTrigger
 - [x] ApplicationLaunchedTrigger
 - [ ] AssistantActivatedTrigger
@@ -24,7 +24,7 @@ APK içindeki sınıf adlarından çıkarıldı (2026-12-22). Yalnızca isim lis
 - [ ] BluetoothBeaconTrigger
 - [x] BluetoothTrigger
 - [x] BootTrigger
-- [ ] CalendarTrigger
+- [x] CalendarTrigger
 - [x] CallActiveTrigger
 - [ ] CallBasedTrigger
 - [x] CallEndedTrigger
@@ -87,18 +87,18 @@ APK içindeki sınıf adlarından çıkarıldı (2026-12-22). Yalnızca isim lis
 - [ ] LocalePluginTrigger
 - [x] LocationTrigger
 - [ ] LogcatTrigger
-- [ ] MacroDroidEnabledTrigger
+- [x] MacroDroidEnabledTrigger
 - [ ] MacroDroidIconLongPressShortcutTrigger
-- [ ] MacroDroidInitialisedTrigger
+- [x] MacroDroidInitialisedTrigger
 - [x] MacroEnabledTrigger
-- [ ] MacroErrorTrigger
+- [x] MacroErrorTrigger
 - [x] MacroFinishedTrigger
 - [ ] McpTrigger
 - [ ] MediaButtonPressedTrigger
 - [ ] MediaButtonV2Trigger
 - [ ] MediaTrackChangedTrigger
 - [ ] MicrophoneRecordingTrigger
-- [ ] ModeEnterExitTrigger
+- [x] ModeEnterExitTrigger
 - [x] MusicPlayingTrigger
 - [x] NFCStateTrigger
 - [x] NFCTrigger
@@ -122,7 +122,7 @@ APK içindeki sınıf adlarından çıkarıldı (2026-12-22). Yalnızca isim lis
 - [x] ScreenOnOffTrigger
 - [ ] ScreenshotContentTrigger
 - [ ] SensorTrigger
-- [ ] SeparatorTrigger
+- [x] SeparatorTrigger
 - [x] ShakeDeviceTrigger
 - [ ] ShareFileTrigger
 - [x] ShareTextTrigger
@@ -133,15 +133,15 @@ APK içindeki sınıf adlarından çıkarıldı (2026-12-22). Yalnızca isim lis
 - [ ] SimChangeTrigger
 - [ ] SleepTrigger
 - [ ] SpotifyTrigger
-- [ ] StopwatchTrigger
+- [x] StopwatchTrigger
 - [x] SunriseSunsetTrigger
 - [ ] SwipeTrigger
 - [ ] SystemLogTrigger
 - [ ] SystemSettingTrigger
 - [x] SystemTimeTrigger
-- [ ] TimerTrigger
+- [x] TimerTrigger
 - [ ] ToastTrigger
-- [ ] TriggerGroupTrigger
+- [x] TriggerGroupTrigger
 - [ ] UIClickTrigger
 - [ ] USBTetheringTrigger
 - [x] UsbDeviceConnectionTrigger
@@ -164,10 +164,10 @@ APK içindeki sınıf adlarından çıkarıldı (2026-12-22). Yalnızca isim lis
 ## Eylemler (239)
 
 - [ ] AccessibilityServiceAction
-- [ ] ActionBlockAction
-- [ ] ActionGroupAction
-- [ ] ActionGroupEndAction
-- [ ] AddCalendarEntryAction
+- [x] ActionBlockAction
+- [x] ActionGroupAction
+- [x] ActionGroupEndAction
+- [x] AddCalendarEntryAction
 - [ ] AiLlmQueryAction
 - [ ] AllowLEDNotificationLightAction
 - [ ] AmbientDisplayAction
@@ -175,7 +175,7 @@ APK içindeki sınıf adlarından çıkarıldı (2026-12-22). Yalnızca isim lis
 - [ ] AndroidWearAction
 - [ ] AnimationOverlayAction
 - [x] AnswerCallAction
-- [ ] ArrayManipulationAction
+- [x] ArrayManipulationAction
 - [ ] AuthenticateUserAction
 - [ ] BatterySaverAction
 - [ ] BlockTouchesAction
@@ -184,7 +184,7 @@ APK içindeki sınıf adlarından çıkarıldı (2026-12-22). Yalnızca isim lis
 - [ ] BubbleNotificationAction
 - [x] CameraFlashLightAction
 - [ ] CameraNotificationCircleAction
-- [ ] CancelActiveMacroAction
+- [x] CancelActiveMacroAction
 - [ ] CaptureNextClickXYAction
 - [ ] CarModeAction
 - [ ] ChangeKeyboardAction
@@ -195,10 +195,10 @@ APK içindeki sınıf adlarından çıkarıldı (2026-12-22). Yalnızca isim lis
 - [ ] ClearAppDataAction
 - [ ] ClearCallLogAction
 - [ ] ClearDialogAction
-- [ ] ClearDictionaryArrayEntryAction
-- [ ] ClearLogAction
+- [x] ClearDictionaryArrayEntryAction
+- [x] ClearLogAction
 - [x] ClearNotificationsAction
-- [ ] ClearVariablesAction
+- [x] ClearVariablesAction
 - [x] ClipboardAction
 - [ ] CloseApplicationAction
 - [ ] ConditionAction
@@ -213,17 +213,17 @@ APK içindeki sınıf adlarından çıkarıldı (2026-12-22). Yalnızca isim lis
 - [ ] CustomSceneAction
 - [ ] DarkThemeAction
 - [ ] DayDreamAction
-- [ ] DeleteMacroAction
+- [x] DeleteMacroAction
 - [ ] DeleteSMSAction
 - [x] DeleteVariableAction
 - [ ] DemoModeAction
 - [ ] DimScreenAction
 - [ ] DisableAppAction
 - [ ] DisableCameraAction
-- [ ] DisableCategoryAction
+- [x] DisableCategoryAction
 - [x] DisableMacroAction
-- [ ] DisableMacroDroidAction
-- [ ] DisableTriggerAction
+- [x] DisableMacroDroidAction
+- [x] DisableTriggerAction
 - [ ] DisplayDensityAction
 - [ ] EdgeLightingAction
 - [x] ElseAction
@@ -231,14 +231,14 @@ APK içindeki sınıf adlarından çıkarıldı (2026-12-22). Yalnızca isim lis
 - [ ] ElseIfConfirmedThenAction
 - [ ] ElseParentAction
 - [ ] EmptyAction
-- [ ] EncryptDecryptTextAction
+- [x] EncryptDecryptTextAction
 - [x] EndIfAction
 - [x] EndLoopAction
 - [ ] EndParentAction
-- [ ] ExitActionBlockAction
+- [x] ExitActionBlockAction
 - [ ] ExpandCollapseStatusBarAction
-- [ ] ExportLogAction
-- [ ] ExportMacrosAction
+- [x] ExportLogAction
+- [x] ExportMacrosAction
 - [ ] FileOperationAction
 - [ ] FileOperationAllFilesAction
 - [x] FileOperationV21Action
@@ -251,15 +251,15 @@ APK içindeki sınıf adlarından çıkarıldı (2026-12-22). Yalnızca isim lis
 - [ ] ForceScreenRotationAction
 - [ ] ForwardSMSAction
 - [ ] GenerateQRCodeAction
-- [ ] GetCalendarEventsAction
-- [ ] GetContactsAction
+- [x] GetCalendarEventsAction
+- [x] GetContactsAction
 - [ ] GetDataUsedAction
 - [ ] GetInstalledAppsAction
 - [ ] GetLightLevelAction
 - [ ] GetNotificationsAction
 - [ ] GetTextByViewIdAction
 - [ ] GetUiLayoutAction
-- [ ] GotoAction
+- [x] GotoAction
 - [ ] HeadsUpNotificationsAction
 - [ ] HideSceneAction
 - [x] HttpRequestAction
@@ -268,13 +268,13 @@ APK içindeki sınıf adlarından çıkarıldı (2026-12-22). Yalnızca isim lis
 - [ ] IfConfirmedThenAction
 - [ ] ImageDescriptionAction
 - [ ] ImmersiveModeAction
-- [ ] ImportMacrosAction
+- [x] ImportMacrosAction
 - [ ] InputKeyEventAction
 - [ ] InvertColoursAction
-- [ ] IterateDictionaryAction
+- [x] IterateDictionaryAction
 - [ ] JavaAction
 - [ ] JavaScriptAction
-- [ ] JsonOutputAction
+- [x] JsonOutputAction
 - [x] JsonParseAction
 - [ ] KeepAwakeAction
 - [x] KillBackgroundAppAction
@@ -287,14 +287,14 @@ APK içindeki sınıf adlarından çıkarıldı (2026-12-22). Yalnızca isim lis
 - [x] LogAction
 - [x] LoopAction
 - [ ] MacroDroidDrawerAction
-- [ ] MacroDroidNotificationTextAction
-- [ ] MacroDroidSettingAction
+- [x] MacroDroidNotificationTextAction
+- [x] MacroDroidSettingAction
 - [x] MakeCallAction
 - [ ] McpResponseAction
 - [x] MessageDialogAction
 - [ ] MuteMicrophoneAction
-- [ ] MutexAction
-- [ ] MutexEndAction
+- [x] MutexAction
+- [x] MutexEndAction
 - [x] NotificationAction
 - [x] NotificationInteractionAction
 - [x] NotificationReplyAction
@@ -302,7 +302,7 @@ APK içindeki sınıf adlarından çıkarıldı (2026-12-22). Yalnızca isim lis
 - [ ] OpenCallLogAction
 - [ ] OpenFileAction
 - [ ] OpenLastPhotoAction
-- [ ] OpenMacroDroidLogAction
+- [x] OpenMacroDroidLogAction
 - [x] OpenWebPageAction
 - [x] OptionDialogAction
 - [ ] OverlayDialogAction
@@ -335,7 +335,7 @@ APK içindeki sınıf adlarından çıkarıldı (2026-12-22). Yalnızca isim lis
 - [x] SendIntentAction
 - [x] SendSMSAction
 - [ ] SensorReadAction
-- [ ] SeparatorAction
+- [x] SeparatorAction
 - [ ] SetAirplaneModeAction
 - [x] SetAlarmClockAction
 - [x] SetAutoRotateAction
@@ -351,10 +351,10 @@ APK içindeki sınıf adlarından çıkarıldı (2026-12-22). Yalnızca isim lis
 - [ ] SetLanguageAction
 - [ ] SetLocationModeAction
 - [ ] SetLocationUpdateRateAction
-- [ ] SetMacroDroidIconAction
-- [ ] SetModeAction
+- [x] SetMacroDroidIconAction
+- [x] SetModeAction
 - [ ] SetNFCAction
-- [ ] SetNotificationBarIconAction
+- [x] SetNotificationBarIconAction
 - [ ] SetNotificationSoundAction
 - [ ] SetQuickSettingsStateAction
 - [ ] SetRingtoneAction
@@ -371,7 +371,7 @@ APK içindeki sınıf adlarından çıkarıldı (2026-12-22). Yalnızca isim lis
 - [x] SilentModeVibrateOffAction
 - [x] SpeakTextAction
 - [ ] SpeakerPhoneAction
-- [ ] StopWatchAction
+- [x] StopWatchAction
 - [ ] SummariseMacrosAction
 - [ ] SummariseTextAction
 - [ ] SyncAccountAction
@@ -393,7 +393,7 @@ APK içindeki sınıf adlarından çıkarıldı (2026-12-22). Yalnızca isim lis
 - [ ] VoiceInputAction
 - [ ] VoiceSearchAction
 - [x] VolumeIncrementDecrementAction
-- [ ] WaitUntilTriggerAction
+- [x] WaitUntilTriggerAction
 - [ ] WearOsComplicationAction
 - [ ] WearOsDashboardAction
 - [ ] WearOsNotificationAction
@@ -406,12 +406,12 @@ APK içindeki sınıf adlarından çıkarıldı (2026-12-22). Yalnızca isim lis
 ## Kısıtlar (93)
 
 - [ ] AccessibilityServiceStateConstraint
-- [ ] ActionBlockInvocationMethodConstraint
+- [x] ActionBlockInvocationMethodConstraint
 - [x] ActiveApplicationConstraint
 - [x] AirplaneModeConstraint
 - [ ] AmbientDisplayStateConstraint
 - [ ] AndroidAutoConstraint
-- [ ] AppEnabledConstraint
+- [x] AppEnabledConstraint
 - [ ] ApplicationInstalledConstraint
 - [x] AutoRotateConstraint
 - [x] AutoSyncConstraint
@@ -420,14 +420,14 @@ APK içindeki sınıf adlarından çıkarıldı (2026-12-22). Yalnızca isim lis
 - [x] BatteryTemperatureConstraint
 - [x] BluetoothConstraint
 - [ ] BrightnessConstraint
-- [ ] CalendarConstraint
+- [x] CalendarConstraint
 - [ ] CameraCircleShowingConstraint
 - [ ] CameraInUseConstraint
-- [ ] CategoryEnabledConstraint
+- [x] CategoryEnabledConstraint
 - [ ] CellTowerConstraint
 - [ ] ClipboardConstraint
-- [ ] CompareValueConstraint
-- [ ] ConstraintGroupConstraint
+- [x] CompareValueConstraint
+- [x] ConstraintGroupConstraint
 - [ ] CustomSceneConstraint
 - [x] DarkThemeConstraint
 - [ ] DataOnOffConstraint
@@ -447,7 +447,7 @@ APK içindeki sınıf adlarından çıkarıldı (2026-12-22). Yalnızca isim lis
 - [x] GeofenceConstraint
 - [x] HeadphonesConnectionConstraint
 - [x] InCallConstraint
-- [ ] InvocationMethodConstraint
+- [x] InvocationMethodConstraint
 - [ ] IpAddressConstraint
 - [ ] IsAdbHackedConstraint
 - [ ] IsRoamingConstraint
@@ -462,7 +462,7 @@ APK içindeki sınıf adlarından çıkarıldı (2026-12-22). Yalnızca isim lis
 - [x] MacroEnabledConstraint
 - [x] MacroRunningConstraint
 - [ ] MicrophoneRecordingConstraint
-- [ ] ModeConstraint
+- [x] ModeConstraint
 - [x] MonthOfYearConstraint
 - [x] MusicActiveConstraint
 - [x] NFCStateConstraint
@@ -476,19 +476,19 @@ APK içindeki sınıf adlarından çıkarıldı (2026-12-22). Yalnızca isim lis
 - [ ] RoamingOnOffConstraint
 - [x] ScreenOnOffConstraint
 - [ ] SensorValueConstraint
-- [ ] SeparatorConstraint
+- [x] SeparatorConstraint
 - [ ] ShizukuStateConstraint
 - [ ] SignalOnOffConstraint
 - [ ] SpeakerPhoneConstraint
 - [ ] SpeakingTextConstraint
-- [ ] StopWatchConstraint
+- [x] StopWatchConstraint
 - [x] SunsetSunriseConstraint
 - [ ] SystemSettingConstraint
 - [x] TimeOfDayConstraint
 - [x] TimeSinceBootConstraint
 - [ ] TorchConstraint
-- [ ] TriggerEnabledConstraint
-- [ ] TriggerThatInvokedConstraint
+- [x] TriggerEnabledConstraint
+- [x] TriggerThatInvokedConstraint
 - [ ] USBTetheringConstraint
 - [ ] UsbDeviceConnectedConstraint
 - [x] VolumeConstraint

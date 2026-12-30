@@ -105,3 +105,15 @@ Hepsi `C:\Users\Mustafa\mustafadroid-tools` altında; bilgisayardaki mevcut Node
 ### 0.3.0 cihaz denemesi (03:20'de bildirildi)
 - Mustafa 0.3.0'ı kurup denedi: çalışıyor, sorun yok. Hangi parçaları denediğini tek tek belirtmedi.
 - Kalan 326 envanter satırı gruplandı: `KALANLAR.md`.
+
+### Sürüm 0.4.0 (03:55'de tamamlandı)
+- **İstek (Mustafa):** kalanlar listesindeki "telefonda yapılabilecekler" (215) ve "ek bir şey isteyenler" (88) yapılacak.
+- **Sayılar:** 59 tetikleyici, 108 eylem, 50 kısıt.
+- **Akış ve değişken:** tetikleyici grubu, kısıt grubu, "şu olana kadar bekle", eylem grubu, her biri için tekrar, etiket ve etikete git, sonuç döndürme ve değer verme, kilit, liste ve sözlük, parolayla şifreleme, "Eğer" içinde kısıt.
+- **Takvim, kişiler, süre:** takvim tetikleyicisi, kısıtı, okuma ve ekleme; kişileri okuma; kronometre.
+- **Yönetim:** modlar, makro gruplarını kapatma, tetikleyiciyi kapatma, hata tetikleyicisi, makro yedekleme ve yükleme, günlük dosyası, tema, sabit bildirim yazısı ve simgesi, uygulama simgesi.
+- MacroDroid'in "TimerTrigger" sınıfı bizdeki "Belirli saatte" sayıldı (sınıf adından çıkarım).
+- Uygulama simgesi değişebilsin diye asıl ekranın adı `HomeActivity` oldu; ana ekrandaki simge silinmesin diye varsayılan takma ad eski adı (`MainActivity`) taşıyor.
+- **Kontroller:** 51/51 test, lint hatası yok; her parçanın kod karşılığı tarandı.
+- **Yapılmadı:** 0.4.0 cihazda çalıştırılmadı.
+- SHA-256 `bc0da68c8948a0ae54e85eecc1fc024a9e5d527d3cdbb13521ee69e5c1f8ae28`. Drive'daki `mustafadroid.apk` bu sürümle değiştirildi.

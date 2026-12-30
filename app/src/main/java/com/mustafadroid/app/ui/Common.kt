@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.mustafadroid.app.core.*
 import com.mustafadroid.app.engine.Accesses
@@ -30,13 +31,20 @@ private val dark = darkColorScheme(
     primaryContainer = Color(0xFF2A3B5C), onPrimaryContainer = Color(0xFFDCE6FA), background = Color(0xFF10141C), surface = Color(0xFF10141C))
 
 @Composable
-fun AppTheme(content: @Composable () -> Unit) = MaterialTheme(if (isSystemInDarkTheme()) dark else light) {
+fun AppTheme(content: @Composable () -> Unit) = MaterialTheme(if (isDark()) dark else light) {
     Surface(color = MaterialTheme.colorScheme.background, content = content)
+}
+
+/** Uygulama ayarındaki tema; seçilmemişse telefonunki. */
+@Composable
+fun isDark(): Boolean {
+    val settings by Engine.store.settings.collectAsStateWithLifecycle()
+    return when (settings["theme"]) { "dark" -> true; "light" -> false; else -> isSystemInDarkTheme() }
 }
 
 @Composable
 fun Kind.color(): Color {
-    val dark = isSystemInDarkTheme()
+    val dark = isDark()
     return when (this) {
         Kind.TRIGGER -> if (dark) Color(0xFFFF9C91) else Color(0xFFB3261E)
         Kind.ACTION -> if (dark) Color(0xFF9CC5FF) else Color(0xFF1B5FAE)

@@ -14,6 +14,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.content.res.Configuration
+import android.database.ContentObserver
 import android.hardware.usb.UsbManager
 import android.location.LocationManager
 import android.media.AudioManager
@@ -24,6 +25,10 @@ import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.nfc.NfcAdapter
 import android.os.Handler
+import android.provider.CalendarContract
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
@@ -37,7 +42,7 @@ import com.mustafadroid.app.R
 import com.mustafadroid.app.core.Access
 import com.mustafadroid.app.core.Event
 import com.mustafadroid.app.core.Streak
-import com.mustafadroid.app.ui.MainActivity
+import com.mustafadroid.app.ui.HomeActivity
 import kotlinx.coroutines.*
 import java.util.concurrent.ConcurrentHashMap
 
@@ -108,6 +113,13 @@ class EngineService : Service() {
     }
     private var customActions = emptySet<String>()
     private var destroyed = false
+
+    private var calendarWatched = false
+    private var calendarJob: Job? = null
+    /** Eşitleme art arda çok bildirim üretiyor; alarm bir kez yeniden kurulur. */
+    private val calendarObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean) { calendarJob?.cancel(); calendarJob = scope.launch { delay(3000); Engine.refresh() } }
+    }
 
     private val power = Streak(1500)
     private fun powerKey() { if (Engine.uses("power_toggle")) Engine.fire(Event("power_toggle", mapOf("count" to "${power.hit(SystemClock.elapsedRealtime())}"))) }
@@ -221,6 +233,8 @@ class EngineService : Service() {
         scope.launch { watchApps() }
         scope.launch { Engine.store.macros.collect { update() } }
         scope.launch { Engine.store.paused.collect { update() } }
+        scope.launch { Engine.changes.collect { update() } }
+        scope.launch { Engine.store.settings.map { it["service_text"] to it["service_icon"] }.distinctUntilChanged().drop(1).collect { showForeground() } }
     }
 
     /** Algılayıcılar pil harcar; yalnız kullanan makro varken açılır. */
@@ -232,6 +246,11 @@ class EngineService : Service() {
             if (customActions.isNotEmpty()) unregisterReceiver(custom)
             customActions = actions
             if (actions.isNotEmpty()) ContextCompat.registerReceiver(this, custom, IntentFilter().apply { actions.forEach(::addAction) }, ContextCompat.RECEIVER_EXPORTED)
+        }
+        val calendar = Engine.uses("calendar") && Accesses.granted(this, Access.CALENDAR)
+        if (calendar != calendarWatched) {
+            calendarWatched = calendar
+            if (calendar) contentResolver.registerContentObserver(CalendarContract.CONTENT_URI, true, calendarObserver) else contentResolver.unregisterContentObserver(calendarObserver)
         }
         motion.watch(listOf("shake", "flip", "proximity", "light").filter { Engine.uses(it) }.toSet())
         listOf("flip", "proximity", "light").filterNot { Engine.uses(it) }.forEach(known::remove)
@@ -253,15 +272,18 @@ class EngineService : Service() {
 
     /** Kimlikli durdurma: sırada yeni bir başlatma varsa sistem servisi kapatmaz. */
     private fun stopIfIdle() {
-        if (lastStartId != 0 && Engine.active().isEmpty()) stopSelf(lastStartId)
+        if (lastStartId != 0 && Engine.idle()) stopSelf(lastStartId)
     }
 
     private fun showForeground() {
         getSystemService(NotificationManager::class.java)
             .createNotificationChannel(NotificationChannel(CHANNEL, "Arka plan servisi", NotificationManager.IMPORTANCE_LOW))
-        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        val n = NotificationCompat.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_stat)
-            .setContentTitle("mustafadroid çalışıyor").setContentText("Makrolar olayları bekliyor").setContentIntent(open).setOngoing(true).build()
+        val open = PendingIntent.getActivity(this, 0, Intent(this, HomeActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val settings = Engine.store.settings.value
+        val icon = when (settings["service_icon"]) { "star" -> R.drawable.ic_star; "home" -> R.drawable.ic_home; "work" -> R.drawable.ic_work; "car" -> R.drawable.ic_car
+            "sleep" -> R.drawable.ic_sleep; "alert" -> R.drawable.ic_alert; else -> R.drawable.ic_stat }
+        val n = NotificationCompat.Builder(this, CHANNEL).setSmallIcon(icon)
+            .setContentTitle("mustafadroid çalışıyor").setContentText(settings["service_text"] ?: "Makrolar olayları bekliyor").setContentIntent(open).setOngoing(true).build()
         ServiceCompat.startForeground(this, 1, n, if (android.os.Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0)
     }
 
@@ -299,6 +321,7 @@ class EngineService : Service() {
             unregisterReceiver(receiver)
             if (customActions.isNotEmpty()) unregisterReceiver(custom)
             customActions = emptySet()
+            if (calendarWatched) contentResolver.unregisterContentObserver(calendarObserver)
         }
         Engine.facts.places.watch(emptyList())
         getSystemService(ConnectivityManager::class.java).let { it.unregisterNetworkCallback(wifiCallback); it.unregisterNetworkCallback(internetCallback); it.unregisterNetworkCallback(vpnCallback) }

@@ -52,7 +52,7 @@ class DeviceActions(private val context: Context) {
     private val nextNotification = AtomicInteger(100)
 
     /** Sihirli metinden gelen sayı ondalıklı veya aralık dışı olabilir. */
-    private fun Item.number(key: String, range: LongRange): Long =
+    internal fun Item.number(key: String, range: LongRange): Long =
         (this[key].trim().toDoubleOrNull() ?: error("sayı değil: ${this[key]}")).toLong().coerceIn(range)
 
     suspend fun perform(a: Item, event: Event, setVar: (String, String) -> Unit) {
@@ -177,13 +177,13 @@ class DeviceActions(private val context: Context) {
             "dismiss" -> watcher().dismiss(notificationKey(event))
             "clear_notifications" -> watcher().clear(a["package"])
 
-            "macro_run" -> { val job = Engine.runNow(a["macro"], Event("macro")); if (a["wait"] == "yes") job?.join() }
             "macro_state" -> Engine.changeState(a["macro"], a["state"])
-            else -> error("bilinmeyen eylem")
+            else -> if (!manage.perform(a, setVar)) error("bilinmeyen eylem")
         }
     }
 
-    private val files = Files(context)
+    internal val files = Files(context)
+    private val manage = ManageActions(context, this)
     /** SMS ücretli olabilir: bütün makrolar toplam dakikada 5. */
     private val smsGuard = LoopGuard(limit = 5, windowMs = 60_000, resetOnBlock = false)
 
@@ -282,7 +282,7 @@ class DeviceActions(private val context: Context) {
         try { nm.notify(nextNotification.incrementAndGet(), n) } catch (_: SecurityException) { error("bildirim izni kapalı") }
     }
 
-    private fun open(intent: Intent) {
+    internal fun open(intent: Intent) {
         need(Access.OVERLAY)
         context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }

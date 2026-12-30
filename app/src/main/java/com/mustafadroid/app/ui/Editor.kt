@@ -4,7 +4,6 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -35,7 +34,7 @@ private fun Macro.with(k: Kind, l: List<Item>) = when (k) {
 }
 
 /** Blok açan eylem eklenince sonu da birlikte gelir. */
-private val closers = mapOf("if" to "endif", "loop" to "endloop", "while" to "endloop")
+private val closers = mapOf("if" to "endif", "loop" to "endloop", "while" to "endloop", "foreach" to "endloop", "group" to "endgroup")
 
 /** Yeni parçanın yeri: [after] boşsa listenin sonu. */
 private data class Target(val kind: Kind, val after: String? = null)
@@ -119,7 +118,7 @@ private fun Section(
     onChange: (List<Item>) -> Unit, onMode: (Boolean) -> Unit, onTry: (Item) -> Unit,
 ) {
     val list = macro.list(kind)
-    val onHeader = if (isSystemInDarkTheme()) Color(0xFF10141C) else Color.White
+    val onHeader = if (isDark()) Color(0xFF10141C) else Color.White
     Card(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().background(kind.color()).padding(start = 16.dp, end = 4.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             Text(kind.title, style = MaterialTheme.typography.titleMedium, color = onHeader)
@@ -136,8 +135,13 @@ private fun Section(
                 FilterChip(macro.anyConstraint, { onMode(true) }, { Text("Biri yeter") })
             }
             var depth = 0
+            var folded by remember { mutableStateOf(emptySet<String>()) }
+            var hidden = 0 // Katlanmış grubun içindeyken açık grup sayısı
             list.forEachIndexed { i, item ->
-                if (item.type in setOf("else", "elseif", "endif", "endloop")) depth = maxOf(0, depth - 1)
+                if (hidden > 0) { if (item.type == "group") hidden++ else if (item.type == "endgroup") hidden--; return@forEachIndexed }
+                val fold = kind == Kind.ACTION && item.type == "group" && item.id in folded
+                if (fold) hidden = 1
+                if (item.type in setOf("else", "elseif", "endif", "endloop", "endgroup")) depth = maxOf(0, depth - 1)
                 if (i > 0) HorizontalDivider()
                 fun move(to: Int) = onChange(list.toMutableList().apply { add(to, removeAt(i)) })
                 ItemRow(kind, item, depth, names, { onEdit(item) }, buildList {
@@ -145,13 +149,14 @@ private fun Section(
                         add("Altına ekle" to { onAdd(item.id) })
                         if (item.type !in Catalog.flow) add("Yalnız bunu dene" to { onTry(item.copy(enabled = true)) })
                     }
+                    if (item.type == "group") add((if (fold) "Grubu aç" else "Grubu katla") to { folded = if (fold) folded - item.id else folded + item.id })
                     if (i > 0) add("Yukarı taşı" to { move(i - 1) })
                     if (i < list.lastIndex) add("Aşağı taşı" to { move(i + 1) })
                     add("Kopyala" to { onChange(list.take(i + 1) + item.copy(id = UUID.randomUUID().toString()) + list.drop(i + 1)) })
                     add((if (item.enabled) "Devre dışı bırak" else "Etkinleştir") to { onChange(list.map { if (it.id == item.id) it.copy(enabled = !it.enabled) else it }) })
                     add("Kaldır" to { onChange(list.filterNot { it.id == item.id }) })
                 })
-                if (item.type in setOf("if", "else", "elseif", "loop", "while")) depth++
+                if (!fold && item.type in setOf("if", "else", "elseif", "loop", "while", "foreach", "group")) depth++
             }
         }
     }
@@ -222,6 +227,8 @@ private fun FieldInput(f: Field, value: String, apps: Map<String, String>, macro
         }
         FieldKind.APP -> PickInput(f, value, "Uygulama seç", apps.toList().sortedBy { it.second.lowercase() }, onChange)
         FieldKind.PLACE -> PlaceInput(f, value, onChange)
+        FieldKind.ITEMS -> ItemsInput(f, value, apps, macros, onChange)
+        FieldKind.TRIGGER_TYPE -> PickInput(f, value, "Tetikleyici seç", Catalog.all.filter { it.kind == Kind.TRIGGER }.map { it.type to it.title }, onChange)
         FieldKind.MACRO -> PickInput(f, value, "Makro seç", macros.map { it.id to it.name }, onChange)
         else -> Column {
             OutlinedTextField(value, onChange, Modifier.fillMaxWidth(), label = { Text(f.label) }, singleLine = f.kind != FieldKind.TEXT || f.isName,
@@ -230,6 +237,35 @@ private fun FieldInput(f: Field, value: String, apps: Map<String, String>, macro
             if (f.isName) VariablePicker(onChange)
         }
     }
+}
+
+/** Parçanın içindeki parçalar: grup, beklenen olay veya şart. */
+@Composable
+private fun ItemsInput(f: Field, value: String, apps: Map<String, String>, macros: List<Macro>, onChange: (String) -> Unit) {
+    val list = Nested.decode(value)
+    var picking by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<Item?>(null) }
+    fun put(i: Item) = onChange(Nested.encode(if (list.any { it.id == i.id }) list.map { if (it.id == i.id) i else it } else list + i))
+    val names: (FieldKind, String) -> String = { kind, v -> if (kind == FieldKind.APP) apps[v] ?: v else macros.firstOrNull { it.id == v }?.name ?: v }
+    Column {
+        Text(f.label, style = MaterialTheme.typography.labelLarge)
+        list.forEach { i ->
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).clickable { editing = i }.padding(vertical = 8.dp)) {
+                    Text(Catalog.find(f.of, i.type)?.title ?: i.type)
+                    Catalog.summary(f.of, i, names).takeIf { it.isNotEmpty() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 2) }
+                }
+                TextButton(onClick = { onChange(Nested.encode(list.filterNot { it.id == i.id })) }) { Text("Kaldır") }
+            }
+        }
+        OutlinedButton(onClick = { picking = true }) { Text("+ Ekle") }
+    }
+    if (picking) ListDialog("${f.of.title}: seç", Catalog.all.filter { it.kind == f.of && it.type !in setOf("trigger_group", "note", "manual") }, { it.title }, { picking = false }, group = { it.group }) { def ->
+        picking = false
+        val item = Catalog.create(def)
+        if (def.fields.isEmpty() && def.accesses.isEmpty() && def.hint.isEmpty()) put(item) else editing = item
+    }
+    editing?.let { e -> key(e.id) { ItemDialog(f.of, e, apps, macros, { editing = null }) { put(it); editing = null } } }
 }
 
 @Composable

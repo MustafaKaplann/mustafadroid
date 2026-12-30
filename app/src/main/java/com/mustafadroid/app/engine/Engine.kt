@@ -12,15 +12,13 @@ import android.os.PowerManager
 import android.os.StatFs
 import android.os.SystemClock
 import com.mustafadroid.app.core.*
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -30,6 +28,7 @@ import java.util.concurrent.ConcurrentHashMap
 @SuppressLint("StaticFieldLeak") // Yalnızca applicationContext tutulur.
 object Engine {
     const val EXTRA_TIME = "planned"
+    const val EXTRA_WATCH = "watch"
     private lateinit var context: Context
     lateinit var store: Store private set
     private lateinit var actions: DeviceActions
@@ -38,57 +37,125 @@ object Engine {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val running = ConcurrentHashMap<String, Job>()
 
+    /** Bir olayı bekleyen makrolar. */
+    private class Waiter(val items: List<Item>) { val done = CompletableDeferred<Map<String, String>>() }
+    private val waits = ConcurrentHashMap<String, Waiter>()
+    private val groups = GroupTracker()
+    private val locks = ConcurrentHashMap<String, Mutex>()
+    private val _changes = MutableStateFlow(0)
+    /** Dinlenmesi gereken tetikleyiciler makro listesi değişmeden değişince artar. */
+    val changes = _changes.asStateFlow()
+
     fun init(app: Context) {
         context = app.applicationContext
         store = Store(context)
         actions = DeviceActions(context)
         facts = DeviceFacts(context)
         overlays = Overlays(context)
-        scope.launch { store.macros.combine(store.paused) { _, _ -> active() }.distinctUntilChanged().collect { refresh() } }
+        scope.launch { combine(store.macros, store.paused, store.settings) { _, _, _ -> active() }.distinctUntilChanged().collect { refresh() } }
+        scope.launch { fire(Event("app_started")) }
     }
 
+    fun idle() = active().isEmpty() && waits.isEmpty()
+
+    private fun offGroups() = store.settings.value["off_groups"].orEmpty().lines().filter { it.isNotEmpty() }.toSet()
+    fun categoryEnabled(name: String) = name.trim().lowercase() !in offGroups()
+    fun setCategory(name: String, enabled: Boolean) {
+        val key = name.trim().lowercase()
+        store.set("off_groups", (if (enabled) offGroups() - key else offGroups() + key).joinToString("\n"))
+        if (!enabled) store.macros.value.filter { it.category.trim().lowercase() == key }.forEach { running[it.id]?.cancel() }
+    }
+
+    fun mode() = store.settings.value["mode"].orEmpty()
+    fun setMode(name: String) {
+        val old = mode()
+        if (old.equals(name, ignoreCase = true)) return
+        store.set("mode", name)
+        if (old.isNotEmpty()) fire(Event("mode", mapOf("mode" to old, "state" to "off")))
+        if (name.isNotEmpty()) fire(Event("mode", mapOf("mode" to name, "state" to "on")))
+    }
+
+    fun stopwatch(name: String) = Stopwatch.parse(store.settings.value["sw:$name"])
+    fun setStopwatch(name: String, w: Stopwatch) { store.set("sw:$name", if (w == Stopwatch()) "" else w.toString()); refresh() }
+
+    /** Alarm gecikmiş olabilir: planlanan an ile şimdi arasında dolan bütün süreler bildirilir. */
+    fun onStopwatch(planned: Long) {
+        val now = System.currentTimeMillis()
+        items("stopwatch").distinctBy { it["name"].trim() to it["level"].trim() }.forEach { t ->
+            val w = stopwatch(t["name"].trim())
+            val at = w.since + (t["level"].toLongOrNull() ?: return@forEach) * 1000 - w.total
+            if (w.running && at in planned..now) fire(Event("stopwatch", mapOf("name" to t["name"].trim(), "level" to t["level"].trim())))
+        }
+    }
+
+    fun cancel(id: String) { running[id]?.cancel() }
+
     /** Kendiliğinden çalışabilecek makrolar. */
-    fun active(): List<Macro> = if (store.paused.value) emptyList() else store.macros.value.filter { it.enabled }
+    fun active(): List<Macro> = if (store.paused.value) emptyList() else store.macros.value.filter { it.enabled && (it.category.isBlank() || categoryEnabled(it.category)) }
 
     lateinit var overlays: Overlays private set
 
-    /** Etkin makrolardaki bu türden açık tetikleyiciler. */
-    fun items(type: String): List<Item> = active().flatMap { m -> m.triggers.filter { it.enabled && it.type == type } }
-
-    /** Etkin makrolarda bu tetikleyicilerden biri var mı? */
-    fun uses(vararg types: String) = active().any { m -> m.triggers.any { it.enabled && it.type in types } }
+    /** Dinlenmesi gereken bütün tetikleyiciler: etkin makrolarınki, grupların içindekiler ve beklenen olaylar. */
+    private fun watched(): List<Item> = (active().flatMap { it.triggers } + waits.values.flatMap { it.items }).flatMap { it.withChildren() }
+    fun items(type: String): List<Item> = watched().filter { it.type == type }
+    fun uses(vararg types: String) = watched().any { it.type in types }
 
     /** Servisi ve sıradaki alarmı etkin makrolara göre ayarlar. */
     @Synchronized fun refresh() {
-        val active = active()
         // Etkin makro kalmayınca servis kendini kapatır; buradan durdurmak başlatmayla yarışıp çökmeye yol açabilir.
-        if (active.isNotEmpty()) runCatching { context.startForegroundService(Intent(context, EngineService::class.java)) }.onFailure { store.addLog("Servis başlatılamadı: ${it.message}") }
-        scheduleNext(active)
+        if (!idle()) runCatching { context.startForegroundService(Intent(context, EngineService::class.java)) }.onFailure { store.addLog("Servis başlatılamadı: ${it.message}") }
+        scheduleNext()
         overlays.setButtons(items("floating").map { it["text"] }.filter { it.isNotBlank() }.toSet())
         Entrances.update(context)
     }
 
-    private fun scheduleNext(active: List<Macro>) {
+    private fun calendarEvents(now: LocalDateTime) = facts.personal.events(now.minusDays(1), now.plusDays(3))
+
+    private fun scheduleNext() {
         val am = context.getSystemService(AlarmManager::class.java)
-        val next = Rules.nextTime(active.flatMap { it.triggers }.filter { it.enabled }, LocalDateTime.now())
+        val now = LocalDateTime.now()
+        val calendar = items("calendar")
+        val times = if (calendar.isEmpty()) emptyList() else {
+            // Yarından sonrası için gece yeniden bakılır.
+            val events = calendarEvents(now)
+            calendar.flatMap { t -> events.mapNotNull { it.moment(t) } }.filter { it > now } + now.toLocalDate().plusDays(1).atTime(0, 5)
+        }
+        val next = (times + listOfNotNull(Rules.nextTime(watched(), now))).minOrNull()
+        val ms = System.currentTimeMillis()
+        val watch = items("stopwatch").mapNotNull { t -> t["level"].toLongOrNull()?.let { stopwatch(t["name"].trim()).reaches(it, ms) } }.minOrNull()
+        val watchIntent = PendingIntent.getBroadcast(context, 2, Intent(context, AlarmReceiver::class.java).putExtra(EXTRA_WATCH, watch ?: 0L), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        if (watch == null) am.cancel(watchIntent) else wake(am, watch, watchIntent)
         val intent = Intent(context, AlarmReceiver::class.java).putExtra(EXTRA_TIME, next?.toString())
         val pi = PendingIntent.getBroadcast(context, 1, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         if (next == null) { am.cancel(pi); return }
         val at = next.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-        val exact = android.os.Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()
+        wake(am, at, pi)
+    }
+
+    private fun wake(am: AlarmManager, at: Long, pi: PendingIntent) {
+        val exact = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()
         if (exact) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
         else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
     }
 
-    fun onAlarm(planned: LocalDateTime) = dispatch(Event("time")) { Rules.dueAt(it, planned) }
+    fun onAlarm(planned: LocalDateTime) {
+        dispatch(Event("time")) { Rules.dueAt(it, planned) }
+        if (uses("calendar")) calendarEvents(planned).forEach { e -> dispatch(Event("calendar", e.data())) { it.type == "calendar" && e.moment(it) == planned } }
+    }
 
     fun fire(event: Event) = dispatch(event) { Rules.matches(it, event) }
 
     private fun dispatch(event: Event, matches: (Item) -> Boolean) {
-        val candidates = active().filter { m -> m.triggers.any { it.enabled && matches(it) } }
-        if (candidates.isEmpty()) return
-        val state = deviceState()
-        for (m in candidates) if (Rules.allows(m, state)) start(m, event)
+        waits.values.forEach { w -> if (w.items.any { it.enabled && matches(it) }) w.done.complete(event.data) }
+        val now = SystemClock.elapsedRealtime()
+        for (m in active()) {
+            val on = m.triggers.filter { it.enabled }
+            // Gruptaki her olay sayılmalı; bu yüzden makro doğrudan başlasa da bakılır.
+            val group = on.filter { it.type == "trigger_group" }.filter { g -> g.withChildren().filter(matches).map { groups.hit(g, it, now) }.any { it } }.firstOrNull()
+            val hit = on.firstOrNull { it.type != "trigger_group" && matches(it) } ?: group ?: continue
+            val e = event.copy(data = event.data + ("trigger_type" to hit.type))
+            if (Rules.allows(m, deviceState(e, m.name))) start(m, e)
+        }
     }
 
     fun setEnabled(id: String, enabled: Boolean) {
@@ -111,10 +178,11 @@ object Engine {
         store.setPaused(paused)
         if (paused) running.values.forEach { it.cancel() }
         store.addLog(if (paused) "Bütün makrolar durduruldu" else "Makrolar yeniden açıldı")
+        if (!paused) fire(Event("app_started"))
     }
 
     /** Kullanıcının veya başka makronun açık isteği: tetikleyici, kısıt ve açık/kapalı durumuna bakılmaz. */
-    fun runNow(id: String, event: Event): Job? =
+    fun runNow(id: String, event: Event): Deferred<String>? =
         start(store.macros.value.firstOrNull { it.id == id } ?: run { store.addLog("Çalıştırılacak makro bulunamadı"); return null }, event)
 
     /** Bir makro kendini kapatırsa kalan eylemleri yine de tamamlanır. */
@@ -130,25 +198,29 @@ object Engine {
     /** Tetikleyici ve kısıtlara bakmadan dener. */
     fun test(macro: Macro) { start(macro, Event("test")) }
 
-    private fun start(macro: Macro, event: Event): Job? {
+    private fun start(macro: Macro, event: Event): Deferred<String>? {
         if (!guard.allow(macro.id, SystemClock.elapsedRealtime())) {
             setEnabled(macro.id, false)
             store.addLog("${macro.name}: çok sık çalıştığı için kapatıldı. Birbirini tetikleyen makrolar olabilir")
             return null
         }
-        val job = scope.launch(start = CoroutineStart.LAZY) {
+        val job = scope.async(start = CoroutineStart.LAZY) {
+            val host = MacroHost(macro, event)
             val lock = context.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "mustafadroid:macro")
             try {
                 lock.acquire(10 * 60_000L)
                 store.addLog("${macro.name}: başladı")
-                Runner.run(macro.actions, event, MacroHost(macro.name, event))
+                val result = Runner.run(macro.actions, event, host)
                 store.addLog("${macro.name}: bitti")
+                result
             } catch (e: CancellationException) {
                 store.addLog("${macro.name}: durduruldu")
                 throw e
             } catch (e: Exception) {
                 store.addLog("${macro.name}: hata, ${e.message}")
+                ""
             } finally {
+                host.release()
                 if (lock.isHeld) lock.release()
             }
         }
@@ -171,14 +243,74 @@ object Engine {
         return when (name.substringBefore(':')) {
             "macro_enabled" -> store.macros.value.firstOrNull { it.id == id }?.let { if (it.enabled) "on" else "off" }
             "macro_running" -> if (running.containsKey(id)) "on" else "off"
+            "app_enabled" -> if (store.paused.value) "off" else "on"
+            "mode" -> mode()
+            "category_enabled" -> if (categoryEnabled(id)) "on" else "off"
+            "trigger_enabled" -> store.macros.value.firstOrNull { it.id == id.substringBefore(':') }?.triggers?.filter { it.type == id.substringAfter(':') }
+                ?.takeIf { it.isNotEmpty() }?.let { l -> if (l.any { it.enabled }) "on" else "off" }
+            "stopwatch" -> "${stopwatch(id).elapsed(System.currentTimeMillis()) / 1000}"
             "since_run" -> store.lastRun(id)?.let { ((System.currentTimeMillis() - it).coerceAtLeast(0) / 60_000).toString() }
             else -> facts.read(name)
         }
     }
 
-    private class MacroHost(val name: String, val event: Event) : Host {
-        override suspend fun perform(action: Item) = actions.perform(action, event, ::setVar)
-        override fun values(): Map<String, String> {
+    private class MacroHost(val macro: Macro, val event: Event) : Host {
+        private val held = HashMap<String, Mutex>()
+
+        override suspend fun perform(action: Item): Map<String, String> {
+            when (action.type) {
+                "wait_event" -> return waitFor(action)
+                "lock" -> action["name"].trim().let { if (it !in held) held[it] = locks.getOrPut(it) { Mutex() }.also { m -> m.lock() } }
+                "unlock" -> held.remove(action["name"].trim())?.unlock() ?: error("bu kilit alınmamış")
+                "macro_run" -> runOther(action)
+                else -> actions.perform(action, event, ::setVar)
+            }
+            return emptyMap()
+        }
+
+        fun release() { held.values.forEach { it.unlock() }; held.clear() }
+
+        private suspend fun waitFor(a: Item): Map<String, String> {
+            val id = java.util.UUID.randomUUID().toString()
+            val w = Waiter(Nested.decode(a["items"]))
+            waits[id] = w
+            fun changed() { _changes.update { it + 1 }; refresh() }
+            val data = try {
+                changed()
+                withTimeoutOrNull((a["seconds"].trim().toLongOrNull() ?: 60).coerceIn(1, 86_400) * 1000) { w.done.await() }
+            } finally { waits.remove(id); changed() }
+            if (a["var"].isNotBlank()) setVar(a["var"].trim(), if (data != null) "evet" else "hayır")
+            else if (data == null) throw StopMacro("beklenen olay olmadı")
+            return data.orEmpty()
+        }
+
+        private suspend fun runOther(a: Item) {
+            val inputs = a["inputs"].lines().filter { '=' in it }.associate { it.substringBefore('=').trim() to it.substringAfter('=') }
+            val job = runNow(a["macro"], Event("macro", inputs))
+            if (a["wait"] != "yes" && a["var"].isBlank()) return
+            job?.join() // await, durdurulan makronun iptalini bu makroya da taşırdı.
+            @OptIn(ExperimentalCoroutinesApi::class)
+            if (a["var"].isNotBlank()) setVar(a["var"].trim(), if (job == null || job.isCancelled) "" else job.getCompleted())
+        }
+
+        override fun values() = values(macro.name)
+        override fun allows(constraints: List<Item>): Boolean { val s = deviceState(event, macro.name); return constraints.all { Rules.allows(it, s, macro.id) } }
+        override fun failed(title: String, message: String) {
+            super.failed(title, message)
+            if (event.type != "macro_error") fire(Event("macro_error", mapOf("macro_id" to macro.id, "failed_macro" to macro.name, "error" to "$title: $message")))
+        }
+        override fun getVars() = store.vars.value
+        override fun setVar(name: String, value: String) {
+            val old = store.vars.value[name]
+            store.setVar(name, value)
+            if (old != value) fire(Event("variable", mapOf("var_name" to name, "var_value" to value)))
+        }
+        override fun removeVar(name: String) = store.removeVar(name)
+        override fun log(message: String) = store.addLog("${macro.name}: $message")
+    }
+
+    /** Sihirli metin değerleri. */
+    private fun values(name: String): Map<String, String> {
             val s = deviceState()
             fun time(pattern: String) = s.now.format(DateTimeFormatter.ofPattern(pattern, Locale.forLanguageTag("tr")))
             fun yesNo(b: Boolean) = if (b) "evet" else "hayır"
@@ -191,20 +323,10 @@ object Engine {
                 "storage_free" to "%.1f".format(Locale.ROOT, StatFs(context.filesDir.path).availableBytes / 1e9),
                 "ringer" to when (facts.read("ringer")) { "silent" -> "sessiz"; "vibrate" -> "titreşim"; else -> "sesli" },
                 "volume" to facts.volume("music").toString(), "ssid" to facts.read("ssid").orEmpty(), "battery_temp" to facts.read("battery_temp").orEmpty(),
-                "wifi" to yesNo(facts.read("wifi") == "on"),
+                "wifi" to yesNo(facts.read("wifi") == "on"), "mode" to mode(),
             )
         }
-        override fun getVars() = store.vars.value
-        override fun setVar(name: String, value: String) {
-            val old = store.vars.value[name]
-            store.setVar(name, value)
-            if (old != value) fire(Event("variable", mapOf("var_name" to name, "var_value" to value)))
-        }
-        override fun removeVar(name: String) = store.removeVar(name)
-        override fun log(message: String) = store.addLog("$name: $message")
-    }
-
-    fun deviceState(): DeviceState {
+    fun deviceState(event: Event = Event(""), macroName: String = ""): DeviceState {
         val b = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         return DeviceState(
             now = LocalDateTime.now(),
@@ -213,6 +335,8 @@ object Engine {
             screenOn = context.getSystemService(PowerManager::class.java).isInteractive,
             vars = store.vars.value,
             fact = ::fact,
+            event = event,
+            fill = { if ('{' in it) MagicText.fill(it, values(macroName) + event.data, store.vars.value) else it },
         )
     }
 

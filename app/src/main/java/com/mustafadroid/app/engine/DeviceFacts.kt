@@ -63,6 +63,7 @@ class DeviceFacts(private val context: Context) {
         "location" -> places.last()?.toString()
         "screen_text" -> UiService.live?.readScreen()
         "keyboard" -> UiService.live?.let { onOff(it.keyboardVisible()) }
+        "calendar" -> personal.current()
         "notifications" -> NotificationWatcher.live?.present()
         else -> when (name.substringBefore(':')) {
             "volume" -> volume(name.substringAfter(':')).toString()
@@ -72,6 +73,7 @@ class DeviceFacts(private val context: Context) {
     }
 
     val places = Places(context)
+    val personal = Personal(context)
     fun temperature(battery: Intent) = battery.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) / 10
 
     fun volume(stream: String): Int {

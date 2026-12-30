@@ -20,6 +20,7 @@ class AlarmReceiver : BroadcastReceiver() {
         val planned = intent.getStringExtra(Engine.EXTRA_TIME)?.let { runCatching { LocalDateTime.parse(it) }.getOrNull() }
         Engine.refresh()
         planned?.let(Engine::onAlarm)
+        intent.getLongExtra(Engine.EXTRA_WATCH, 0).takeIf { it > 0 }?.let(Engine::onStopwatch)
     }
 }
 

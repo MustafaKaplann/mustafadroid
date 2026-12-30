@@ -42,24 +42,36 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 
-class MainActivity : ComponentActivity() {
+class HomeActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) page.value = intent.getIntExtra(EXTRA_TAB, -1)
         enableEdgeToEdge()
-        setContent { AppTheme { Root() } }
+        setContent { AppTheme { Root(page) } }
     }
 
     override fun onStart() {
         super.onStart()
         Engine.refresh()
     }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        page.value = intent.getIntExtra(EXTRA_TAB, -1)
+    }
+
+    /** "mustafadroid'i aç" eyleminin istediği sekme; -1 ise istek yok. */
+    private val page = mutableStateOf(-1)
+
+    companion object { const val EXTRA_TAB = "tab" }
 }
 
 private fun Context.say(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
 
 @Composable
-private fun Root() {
+private fun Root(page: MutableState<Int>) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(page.value) { if (page.value in 0..3) { tab = page.value; page.value = -1 } }
     // Düzenlenen makronun açılış hâli; kaydedilmemiş taslaklar da buradan açılır.
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var templates by rememberSaveable { mutableStateOf(false) }
@@ -97,6 +109,9 @@ private fun MacroList(onEdit: (Macro) -> Unit, onTemplates: () -> Unit, onAccess
     val scope = rememberCoroutineScope()
     val macros by Engine.store.macros.collectAsStateWithLifecycle()
     val paused by Engine.store.paused.collectAsStateWithLifecycle()
+    val settings by Engine.store.settings.collectAsStateWithLifecycle()
+    var choosingMode by remember { mutableStateOf(false) }
+    var settingUp by remember { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var deleting by remember { mutableStateOf<Macro?>(null) }
     var exporting by rememberSaveable { mutableStateOf<String?>(null) }
@@ -134,11 +149,13 @@ private fun MacroList(onEdit: (Macro) -> Unit, onTemplates: () -> Unit, onAccess
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("mustafadroid", style = MaterialTheme.typography.headlineSmall)
-                    Text(if (paused) "Durduruldu" else "${macros.count { it.enabled }} makro açık", style = MaterialTheme.typography.bodyMedium)
+                    Text((if (paused) "Durduruldu" else "${macros.count { it.enabled }} makro açık") + settings["mode"]?.let { " · Mod: $it" }.orEmpty(), style = MaterialTheme.typography.bodyMedium)
                 }
                 Switch(!paused, { Engine.setPaused(!it) })
                 MoreMenu(listOf(
                     "Hazır makrolar" to onTemplates,
+                    "Mod seç" to { choosingMode = true },
+                    "Ayarlar" to { settingUp = true },
                     "Yedekle" to { if (macros.isEmpty()) c.say("Yedeklenecek makro yok") else export(macros, "mustafadroid-yedek.json") },
                     "Yedekten yükle" to { load.launch(arrayOf("*/*")) }))
             }
@@ -158,7 +175,13 @@ private fun MacroList(onEdit: (Macro) -> Unit, onTemplates: () -> Unit, onAccess
         if (macros.size > 5) item { OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Makro ara") }, singleLine = true) }
         val shown = macros.filter { macros.size <= 5 || it.name.contains(query.trim(), ignoreCase = true) }
         shown.groupBy { it.category.trim() }.toSortedMap().forEach { (group, members) ->
-            if (group.isNotEmpty()) item(key = "g:$group") { Text(group, Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall) }
+            if (group.isNotEmpty()) item(key = "g:$group") {
+                val on = remember(settings) { Engine.categoryEnabled(group) }
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp, end = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (on) group else "$group (kapalı)", Modifier.weight(1f), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall)
+                    Switch(on, { Engine.setCategory(group, it) })
+                }
+            }
             items(members, key = { it.id }) { m ->
                 MacroCard(m, onEdit = { onEdit(m) }, menu = listOf(
                     "Şimdi çalıştır" to { Engine.runNow(m.id, Event("manual")) },
@@ -169,7 +192,52 @@ private fun MacroList(onEdit: (Macro) -> Unit, onTemplates: () -> Unit, onAccess
             }
         }
     }
+    if (choosingMode) ModeDialog(macros) { choosingMode = false }
+    if (settingUp) SettingsDialog(settings) { settingUp = false }
     deleting?.let { m -> Confirm("\"${m.name}\" silinsin mi? Geri alınamaz.", "Sil", { deleting = null }) { Engine.delete(m.id); deleting = null } }
+}
+
+/** Makrolarda geçen modlar ve yazılan yeni ad. */
+@Composable
+private fun ModeDialog(macros: List<Macro>, onClose: () -> Unit) {
+    val known = remember(macros) {
+        fun List<Item>.modes(type: String) = filter { it.type == type }.map { it["name"].trim() }
+        macros.flatMap { it.triggers.modes("mode") + it.actions.modes("mode_set") + it.constraints.modes("mode") }.filter { it.isNotEmpty() && '{' !in it }.distinctBy { it.lowercase() }.sorted()
+    }
+    var name by remember { mutableStateOf(Engine.mode()) }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("Mod seç") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Makrolar moda göre çalışabilir, ör. Ev, İş, Araba. Aynı anda tek mod etkindir.", style = MaterialTheme.typography.bodyMedium)
+                known.forEach { FilterChip(it.equals(name, ignoreCase = true), { name = it }, { Text(it) }) }
+                OutlinedTextField(name, { name = it }, label = { Text("Mod adı (boş: hiçbiri)") }, singleLine = true)
+            }
+        },
+        confirmButton = { TextButton(onClick = { Engine.setMode(name.trim()); onClose() }) { Text("Tamam") } },
+        dismissButton = { TextButton(onClose) { Text("Vazgeç") } },
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SettingsDialog(settings: Map<String, String>, onClose: () -> Unit) {
+    @Composable fun choice(title: String, key: String, default: String, options: List<Pair<String, String>>) = Column {
+        Text(title, style = MaterialTheme.typography.labelLarge)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { options.forEach { (k, t) -> FilterChip((settings[key] ?: default) == k, { Engine.store.set(key, k) }, { Text(t) }) } }
+    }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("Ayarlar") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                choice("Tema", "theme", "system", listOf("system" to "Telefona uy", "light" to "Açık", "dark" to "Koyu"))
+                choice("Günlükte tutulacak satır", "log", "300", listOf("100" to "100", "300" to "300", "1000" to "1000"))
+            }
+        },
+        confirmButton = { TextButton(onClose) { Text("Kapat") } },
+    )
 }
 
 private fun Context.pinShortcut(m: Macro) {

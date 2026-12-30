@@ -32,3 +32,12 @@ G-003 için SHA-256: `61c4a11e74ae8b812a066ab922297bcdf24d3cd44916dc87fc0d9791d0
 | G-019 | 2026-12-30 | "Başka uygulamadan yayın", NFC ve metin paylaşma girişleri dışarıya açık | orta | Önlem: NFC ve paylaşma ekranı yalnız kullanan makro varken etkin; yayından veri alınmıyor. Kalan risk: yayın adını bilen uygulama makroyu başlatabilir |
 | G-020 | 2026-12-30 | Dosya eylemi klasör dışına yazabilir | orta | Önlem: ad temizleniyor, yalnız İndirilenler/mustafadroid ve yalnız kendi dosyaları (cihazda denenmedi) |
 | G-021 | 2026-12-30 | Yeni izinler Play Protect'in kurulumu engelleme olasılığını artırır (G-009) | orta | 0.3.0 kuruldu, Mustafa sorun bildirmedi. Sonraki sürümlerde engellenirse telefondaki sürüm bozulmaz; Play Protect kapatılmayacak |
+
+### 0.4.0 ile eklenenler
+
+| No | Tarih | Konu | Önem | Durum |
+|---|---|---|---|---|
+| G-022 | 2026-12-30 | İç içe parçaların JSON metnine dışarıdan gelen değer karışıp yapıyı bozabilir | orta | Önlem: bu alanlara sihirli metin doldurulmuyor, içteki parça kendi metnini dolduruyor (testli) |
+| G-023 | 2026-12-30 | Şifreleme parolası makroda ve yedekte açık durur | orta | Açık: ekranda uyarılıyor, parolayı "Metin iste" ile sormak öneriliyor |
+| G-024 | 2026-12-30 | Takvim ve kişiler makro verisi olur, HTTP ile gönderilebilir | orta | Önlem: izin isteğe bağlı, yalnız kullanan makro varken okunuyor |
+| G-025 | 2026-12-30 | Makro başka makroyu silebilir veya yükleyebilir | orta | Önlem: yüklenen makrolar kapalı gelir. Silme geri alınamaz; ekranda yazıyor |

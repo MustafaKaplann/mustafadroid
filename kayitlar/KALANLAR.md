@@ -1,11 +1,9 @@
 # Kalan özellikler
 
-MacroDroid 6.3.6 envanterinde karşılığı işaretlenmemiş satırların gruplanmış hâli (2026-12-30, 0.3.0 sonrası). Adlar APK'daki sınıf adlarıdır; bazıları aynı özelliğin birden çok parçasıdır. Gruplama sınıf adına bakılarak yapıldı, her biri tek tek denenmedi.
+MacroDroid 6.3.6 envanterinde karşılığı işaretlenmemiş satırların gruplanmış hâli (2026-12-30, 0.4.0 sonrası). Adlar APK'daki sınıf adlarıdır; bazıları aynı özelliğin birden çok parçasıdır. Gruplama sınıf adına bakılarak yapıldı, her biri tek tek denenmedi.
 
 | Grup | Tetikleyici | Eylem | Kısıt | Toplam |
 |---|---|---|---|---|
-| Akış, değişken ve mantık | 1 | 15 | 5 | 21 |
-| Takvim, kişiler ve süre | 3 | 4 | 2 | 9 |
 | Arama, mesaj, bildirim ve uygulamalar | 8 | 15 | 4 | 27 |
 | Kamera, ses ve medya | 8 | 11 | 5 | 24 |
 | Algılayıcı, ağ ve cihaz durumu | 18 | 5 | 18 | 41 |
@@ -13,28 +11,11 @@ MacroDroid 6.3.6 envanterinde karşılığı işaretlenmemiş satırların grupl
 | Kendi ekranları, menüler ve başlatma yolları | 16 | 15 | 5 | 36 |
 | Dosya, web ve bağlantı | 5 | 7 | 0 | 12 |
 | Yapay zekâ, çeviri ve betik | 1 | 13 | 0 | 14 |
-| Makro ve uygulama yönetimi | 6 | 15 | 5 | 26 |
 | Bilgisayardan bir kez izin veya Shizuku isteyenler | 4 | 33 | 4 | 41 |
 | Ek cihaz, başka uygulama veya sunucu isteyenler | 15 | 12 | 6 | 33 |
 | Eklenmesi uygun olmayanlar | 2 | 5 | 2 | 9 |
 | Karşılığı zaten olanlar veya iç sınıflar | 3 | 11 | 0 | 14 |
-| **Toplam** | 95 | 175 | 56 | 326 |
-
-## Akış, değişken ve mantık
-
-Telefonda yapılabilir.
-
-- **Tetikleyici:** TriggerGroup
-- **Eylem:** ActionBlock, ActionGroup, ActionGroupEnd, ExitActionBlock, ArrayManipulation, IterateDictionary, ClearDictionaryArrayEntry, ClearVariables, JsonOutput, Goto, Mutex, MutexEnd, CancelActiveMacro, WaitUntilTrigger, EncryptDecryptText
-- **Kısıt:** ConstraintGroup, CompareValue, TriggerThatInvoked, InvocationMethod, ActionBlockInvocationMethod
-
-## Takvim, kişiler ve süre
-
-Telefonda yapılabilir.
-
-- **Tetikleyici:** Calendar, Stopwatch, Timer
-- **Eylem:** AddCalendarEntry, GetCalendarEvents, GetContacts, StopWatch
-- **Kısıt:** Calendar, StopWatch
+| **Toplam** | 85 | 141 | 44 | 270 |
 
 ## Arama, mesaj, bildirim ve uygulamalar
 
@@ -88,14 +69,6 @@ Bir yapay zekâ servisi veya büyük ek kütüphane ister; ücret ve gizlilik ka
 
 - **Tetikleyici:** Mcp
 - **Eylem:** AiLlmQuery, ImageDescription, Proofreading, RewriteText, SummariseText, SummariseMacros, TranslateText, TranscribeAudio, VoiceInput, VoiceSearch, McpResponse, JavaScript, Java
-
-## Makro ve uygulama yönetimi
-
-Telefonda yapılabilir.
-
-- **Tetikleyici:** AppEnabled, MacroDroidEnabled, MacroDroidInitialised, MacroError, ModeEnterExit, Separator
-- **Eylem:** DeleteMacro, DisableTrigger, DisableCategory, DisableMacroDroid, ExportMacros, ImportMacros, ExportLog, ClearLog, OpenMacroDroidLog, MacroDroidSetting, MacroDroidNotificationText, SetMacroDroidIcon, SetNotificationBarIcon, SetMode, Separator
-- **Kısıt:** AppEnabled, CategoryEnabled, TriggerEnabled, Mode, Separator
 
 ## Bilgisayardan bir kez izin veya Shizuku isteyenler
 

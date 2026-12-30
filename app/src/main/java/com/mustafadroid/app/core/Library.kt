@@ -19,7 +19,8 @@ object Backup {
         val ids = copies.associate { (old, new) -> old.id to new.id }
         // Birbirini çağıran makrolar yeni kimlikleri göstermeli.
         return copies.map { (_, m) ->
-            m.copy(actions = m.actions.map { a -> ids[a["macro"]]?.let { a.copy(params = a.params + ("macro" to it)) } ?: a })
+            fun List<Item>.linked() = map { i -> i.copy(params = i.params.mapValues { (_, v) -> ids.entries.fold(v) { t, (old, new) -> t.replace(old, new) } }) }
+            m.copy(triggers = m.triggers.linked(), actions = m.actions.linked(), constraints = m.constraints.linked())
         }
     }
 }

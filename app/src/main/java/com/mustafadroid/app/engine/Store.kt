@@ -32,6 +32,16 @@ class Store(private val context: Context) {
     val vars = _vars.asStateFlow()
     val log = _log.asStateFlow()
 
+    private val _settings = MutableStateFlow(read("settings", varSer, emptyMap()))
+    /** Uygulama ayarları, etkin mod, kapalı gruplar ve kronometreler. */
+    val settings = _settings.asStateFlow()
+
+    /** Boş değer ayarı siler. */
+    @Synchronized fun set(key: String, value: String) {
+        _settings.value = if (value.isEmpty()) _settings.value - key else _settings.value + (key to value)
+        write("settings", varSer, _settings.value)
+    }
+
     init { notes.forEach(::addLog) }
 
     @Synchronized fun save(macro: Macro) {
@@ -82,7 +92,7 @@ class Store(private val context: Context) {
 
     @Synchronized fun addLog(message: String) {
         val time = LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd.MM HH:mm:ss"))
-        _log.value = (listOf("$time  $message") + _log.value).take(300)
+        _log.value = (listOf("$time  $message") + _log.value).take(_settings.value["log"]?.toIntOrNull() ?: 300)
         write("log", logSer, _log.value)
     }
 

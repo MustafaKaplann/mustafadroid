@@ -23,6 +23,10 @@ class DeviceState(
     val charging: Boolean,
     val screenOn: Boolean,
     val vars: Map<String, String> = emptyMap(),
+    /** Makroyu başlatan olay. */
+    val event: Event = Event(""),
+    /** Sihirli metni doldurur. */
+    val fill: (String) -> String = { it },
     val fact: (String) -> String? = { null },
 )
 
@@ -76,7 +80,7 @@ object Rules {
                 val level = d("level").toIntOrNull() ?: return false
                 if (t["op"] == "below") prev >= limit && level < limit else prev <= limit && level > limit
             }
-            "boot", "shake", "tile", "widget" -> true
+            "boot", "shake", "tile", "widget", "app_started" -> true
             "power", "screen", "headset", "internet", "usb", "dream", "hotspot", "vpn", "nfc", "airplane", "battery_saver", "gps", "dark", "orientation",
             "ringer", "dnd", "music", "flip", "proximity", "package", "call" -> t["state"] == d("state")
             // Ağ adı verilmediyse bir Wi-Fi'den diğerine geçiş "koptu / bağlandı" sayılmaz.
@@ -90,6 +94,10 @@ object Rules {
             "screen_text", "floating" -> t["text"] == d("text")
             "share_text" -> d("shared_text").contains(t["contains"], ignoreCase = true)
             "macro_finished" -> t["macro"] == d("macro_id")
+            "trigger_group" -> t.id == d("group_id")
+            "stopwatch" -> t["name"].trim() == d("name") && t["level"].trim() == d("level")
+            "mode" -> t["state"] == d("state") && t["name"].trim().equals(d("mode"), ignoreCase = true)
+            "macro_error" -> t["macro"].isBlank() || t["macro"] == d("macro_id")
             "macro_state" -> t["macro"] == d("macro_id") && t["state"] == d("state")
             "notification_removed" -> t["package"].isBlank() || t["package"] == d("app_package")
             "bluetooth" -> t["state"] == d("state") && d("bt_name").contains(t["name"].trim(), ignoreCase = true)
@@ -102,7 +110,7 @@ object Rules {
     }
 
     fun allows(m: Macro, s: DeviceState): Boolean {
-        val active = m.constraints.filter { it.enabled }
+        val active = m.constraints.filter { it.enabled && it.type != "note" }
         return if (m.anyConstraint && active.isNotEmpty()) active.any { allows(it, s, m.id) } else active.all { allows(it, s, m.id) }
     }
 
@@ -149,6 +157,27 @@ object Rules {
                 val limit = c["minutes"].toLongOrNull() ?: return false
                 s.fact("since_run:$macroId")?.toLongOrNull()?.let { it >= limit } ?: true // Hiç çalışmadıysa engel yok
             }
+            "note" -> true
+            "group" -> {
+                val list = Nested.decode(c["items"]).filter { it.enabled && it.type != "note" }
+                if (list.isEmpty()) false else when (c["mode"]) {
+                    "all" -> list.all { allows(it, s, macroId) }
+                    "none" -> list.none { allows(it, s, macroId) }
+                    else -> list.any { allows(it, s, macroId) }
+                }
+            }
+            "compare" -> Runner.compare(s.fill(c["left"]), c["op"], s.fill(c["right"]))
+            // Her satır şu an süren bir olay: takvim adı, sekme, başlık.
+            "calendar" -> s.fact("calendar")?.lines()?.any {
+                it.isNotEmpty() && it.substringBefore('\t').contains(c["calendar"].trim(), ignoreCase = true) && it.substringAfter('\t').contains(c["contains"].trim(), ignoreCase = true)
+            }?.let { it == (c["state"] != "off") } ?: false
+            "stopwatch" -> level(c, s.fact("stopwatch:${c["name"].trim()}"))
+            "mode" -> s.fact("mode")?.let { it.equals(c["name"].trim(), ignoreCase = true) == (c["state"] != "off") } ?: false
+            "category_enabled" -> s.fact("category_enabled:${c["name"].trim()}") == c["state"]
+            "trigger_enabled" -> s.fact("trigger_enabled:${c["macro"]}:${c["trigger"]}") == c["state"]
+            "app_enabled" -> s.fact("app_enabled") == c["state"]
+            "by_trigger" -> s.event.data["trigger_type"] == c["trigger"]
+            "invoked" -> c["how"] == s.event.type.takeIf { it in setOf("manual", "shortcut", "button", "macro", "test") }.let { it ?: "trigger" }
             "macro_enabled", "macro_running" -> s.fact("${c.type}:${c["macro"]}") == c["state"]
             "screen_text" -> s.fact("screen_text")?.let { it.contains(c["text"], ignoreCase = true) == (c["state"] != "off") } ?: false
             // Her satır bir bildirim: paket, sekme, metin.

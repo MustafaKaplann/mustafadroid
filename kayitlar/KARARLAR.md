@@ -45,3 +45,7 @@ Her karar: ne seçildi, neden, kim karar verdi. Değişen karar silinmez; yeni k
 - **Karar veren:** Mustafa. K-008'de dışarıda tutulan SMS ve erişilebilirlik de buna dahil.
 - **Uygulama biçimi (Claude):** Android'in izin verdiği her şey sürüm sürüm eklenir. Root, özel donanım (saat, Pebble, araç) veya üreticinin sunucusunu gerektiren parçalar ayrıca işaretlenir.
 - **Sıra (öneri):** 0.4.0'da takvim, kişiler, kronometre, dizi/sözlük, "şu olana kadar bekle", hava durumu, kamera ve ses kaydı, ekran görüntüsünden metin okuma ve ADB izniyle açılan gizli ayarlar.
+
+## K-011 · Kalan iki listenin tamamı yapılacak (2026-12-30)
+- **Karar veren:** Mustafa. "Telefonda yapılabilecekler" (215) ve "ek bir şey isteyenler" (88) listeleri.
+- **Uygulama (Claude):** ücretli hizmete bağlanılmaz ve hesap açılmaz; yapay zekâ parçaları kullanıcının kendi adres ve anahtarıyla çalışır. Ek uygulama veya cihaz isteyen parçalar o varken çalışacak biçimde yazılır.
