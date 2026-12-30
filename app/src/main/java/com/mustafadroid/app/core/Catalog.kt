@@ -1,6 +1,6 @@
 package com.mustafadroid.app.core
 
-enum class Kind(val title: String) { TRIGGER("Tetikleyiciler"), ACTION("Eylemler"), CONSTRAINT("Kısıtlar") }
+enum class Kind(val title: String) { TRIGGER("Tetikleyiciler"), ACTION("Eylemler"), CONSTRAINT("Kısıtlar"), /** Yalnız "Kendi ekranımı göster" içinde kullanılır. */ ELEMENT("Ekran öğeleri") }
 
 enum class FieldKind { TEXT, NUMBER, TIME, DAYS, CHOICE, APP, MACRO, DATE, PLACE, ITEMS, TRIGGER_TYPE, CELL, SOUND, IMAGE, SHORTCUT }
 
@@ -315,7 +315,7 @@ object Catalog {
             state("on" to "Bu uygulama açık", "off" to "Bu uygulama açık değil"), access = Access.USAGE),
         constraint("variable", "Değişken", "Uygulama ve değişken", variable("name", "Değişken adı"),
             Field("op", "Karşılaştırma", FieldKind.CHOICE, "=", compareOps), text("value", "Değer", required = false)),
-    ) + flowTriggers() + flowActions() + flowConstraints() + deviceTriggers() + deviceActions() + deviceConstraints()
+    ) + flowTriggers() + flowActions() + flowConstraints() + deviceTriggers() + deviceActions() + deviceConstraints() + screenTriggers() + screenActions() + screenConstraints() + elements()
 
     /** Yürütücünün kendisinin yorumladığı, tek başına denenemeyen eylemler. */
     val flow = setOf("wait", "if", "elseif", "else", "endif", "loop", "while", "endloop", "break", "continue", "stop",
@@ -344,7 +344,7 @@ object Catalog {
             val v = params[f.key].orEmpty().trim()
             if (v.isEmpty()) { if (f.required) return "${f.label} boş olamaz"; continue }
             // Eylem sayıları çalışırken dolan bir değer de olabilir, ör. {v=seviye}.
-            if (def.kind == Kind.ACTION && f.kind == FieldKind.NUMBER && MagicText.isUsedIn(v)) continue
+            if (def.kind in setOf(Kind.ACTION, Kind.ELEMENT) && f.kind == FieldKind.NUMBER && MagicText.isUsedIn(v)) continue
             when (f.kind) {
                 FieldKind.NUMBER -> if (v.toLongOrNull()?.let { it in f.range } != true)
                     return "${f.label}: ${f.range.first} ile ${f.range.last} arasında olmalı"

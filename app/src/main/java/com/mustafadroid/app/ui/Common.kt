@@ -48,6 +48,7 @@ fun Kind.color(): Color {
     return when (this) {
         Kind.TRIGGER -> if (dark) Color(0xFFFF9C91) else Color(0xFFB3261E)
         Kind.ACTION -> if (dark) Color(0xFF9CC5FF) else Color(0xFF1B5FAE)
+        Kind.ELEMENT -> MaterialTheme.colorScheme.primary
         Kind.CONSTRAINT -> if (dark) Color(0xFF8FDBAE) else Color(0xFF1E6B3C)
     }
 }

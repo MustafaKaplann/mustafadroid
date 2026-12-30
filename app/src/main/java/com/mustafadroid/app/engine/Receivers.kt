@@ -36,7 +36,8 @@ class BootReceiver : BroadcastReceiver() {
 
 class MacroTile : TileService() {
     override fun onStartListening() {
-        qsTile?.apply { state = Tile.STATE_INACTIVE; updateTile() }
+        val set = Engine.store.settings.value
+        qsTile?.apply { state = if (set["tile_state"] == "on") Tile.STATE_ACTIVE else Tile.STATE_INACTIVE; label = set["tile_text"] ?: "mustafadroid"; updateTile() }
     }
 
     override fun onClick() {

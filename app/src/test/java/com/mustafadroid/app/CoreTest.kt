@@ -177,7 +177,7 @@ class CoreTest {
             val up = t["op"] != "below"
             val level = t["level"].toLongOrNull() ?: 0
             val e = Event(d.type, t.params + mapOf("app_package" to "x", "bt_name" to "x", "var_name" to "x", "not_text" to "x", "sms_from" to "x", "sms_text" to "x",
-                "intent_action" to "x", "shared_text" to "x", "macro_id" to "x", "group_id" to t.id, "item_id" to t.id, "mode" to "x", "sms_to" to "x", "sms_port" to "x", "call_name" to "x", "setting_value" to "x", "previous" to "$level", "level" to if (d.type == "stopwatch") "$level" else "${if (up) level + 1 else level - 1}"))
+                "intent_action" to "x", "shared_text" to "x", "macro_id" to "x", "group_id" to t.id, "item_id" to t.id, "mode" to "x", "sms_to" to "x", "sms_port" to "x", "call_name" to "x", "setting_value" to "x", "clicked_text" to "x", "button" to "x", "previous" to "$level", "level" to if (d.type == "stopwatch") "$level" else "${if (up) level + 1 else level - 1}"))
             assertTrue(d.type, Rules.matches(t, e))
         }
         for (d in Catalog.all.filter { it.kind == Kind.CONSTRAINT }) {
@@ -294,6 +294,27 @@ class CoreTest {
     }
     @Test fun optionalFieldAsksItsAccess() {
         assertEquals(listOf(Access.PHONE_STATE), Catalog.accesses(Kind.TRIGGER, item("call", "state" to "ringing"))); assertEquals(setOf(Access.PHONE_STATE, Access.CALL_LOG), Catalog.accesses(Kind.TRIGGER, item("call", "from" to "Ali")).toSet())
+    }
+    @Test fun qrCodeShape() {
+        // cikti: build/qr klasörü; ayrıca gerçek bir okuyucuyla (OpenCV) denenir.
+        val dir = java.io.File("build/qr").apply { mkdirs() }
+        for ((i, t) in listOf("https://example.com", "Çay demlendi, gel İğdır şöyle böyle", "x".repeat(200), "Uzun metin 1234567890 ".repeat(40), "a").withIndex()) {
+            val q = QrCode.encode(t); assertEquals(1, q.size % 4); assertTrue(q.all { it.size == q.size })
+            assertTrue(q[0][0] && !q[1][1] && q[3][3] && q[q.size - 8][8]); java.io.File(dir, "$i.txt").writeText(t + "\n" + q.joinToString("\n") { r -> r.joinToString("") { if (it) "1" else "0" } })
+        }
+        assertEquals(21, QrCode.encode("a").size); assertThrows(IllegalStateException::class.java) { QrCode.encode("x".repeat(3000)) }
+    }
+    @Test fun imageIsFoundOnScreen() {
+        val w = 300; val h = 200; val rnd = java.util.Random(1); val screen = IntArray(w * h) { rnd.nextInt(0xFFFFFF) }
+        val iw = 40; val ih = 30; val img = IntArray(iw * ih) { screen[(it / iw + 90) * w + it % iw + 120] }
+        assertEquals(140 to 105, ImageFind.find(screen, w, h, img, iw, ih, 20))
+        assertEquals("küçük renk farkı kabul", 140 to 105, ImageFind.find(screen, w, h, IntArray(img.size) { val c = img[it]; val b = c and 255; (c and 0xFFFF00) or if (b > 10) b - 10 else b }, iw, ih, 20))
+        assertNull(ImageFind.find(screen, w, h, IntArray(iw * ih) { rnd.nextInt(0xFFFFFF) }, iw, ih, 20)); assertNull(ImageFind.find(screen, w, h, IntArray(400 * 10), 400, 10, 20))
+    }
+    @Test fun sceneButtonsMatch() {
+        fun m(text: String, what: String, e: String, button: String) = Rules.matches(item("scene", "name" to "Kumanda", "what" to what, "text" to text), Event("scene", mapOf("name" to "Kumanda", "what" to e, "button" to button)))
+        assertTrue(m("", "button", "button", "Aç")); assertTrue(m("Aç", "button", "button", "Aç")); assertFalse(m("Kapat", "button", "button", "Aç")); assertFalse(m("", "on", "off", "")); assertTrue(m("Aç", "off", "off", ""))
+        assertNotNull(Catalog.validate(Catalog.find(Kind.ACTION, "scene_show")!!, mapOf("name" to "a", "mode" to "window", "wait" to "no", "items" to Nested.encode(listOf(item("toast", "text" to "x"))))))
     }
     @Test fun sunTimesForIstanbul() {
         val zone = java.time.ZoneId.of("Europe/Istanbul"); val ist = Place(41.0082, 28.9784)

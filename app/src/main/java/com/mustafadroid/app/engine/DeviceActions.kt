@@ -57,7 +57,7 @@ class DeviceActions(private val context: Context) {
     internal fun Item.number(key: String, range: LongRange): Long =
         (this[key].trim().toDoubleOrNull() ?: error("sayı değil: ${this[key]}")).toLong().coerceIn(range)
 
-    suspend fun perform(a: Item, event: Event, setVar: (String, String) -> Unit) {
+    suspend fun perform(a: Item, event: Event, fill: (String) -> String, setVar: (String, String) -> Unit) {
         when (a.type) {
             "notify" -> notify(a["title"], a["text"], a["button"], a["macro"])
             "overlay_text" -> { need(Access.OVERLAY); Engine.overlays.showText(a["text"], a.number("seconds", 0L..86_400L), a["side"]) }
@@ -180,13 +180,14 @@ class DeviceActions(private val context: Context) {
             "clear_notifications" -> watcher().clear(a["package"])
 
             "macro_state" -> Engine.changeState(a["macro"], a["state"])
-            else -> if (!manage.perform(a, setVar) && !phone.perform(a, event, setVar)) error("bilinmeyen eylem")
+            else -> if (!manage.perform(a, setVar) && !phone.perform(a, event, setVar) && !screens.perform(a, fill, setVar)) error("bilinmeyen eylem")
         }
     }
 
     internal val files = Files(context)
     private val manage = ManageActions(context, this)
     private val phone = PhoneActions(context, this)
+    private val screens = ScreenActions(context, this)
 
     internal suspend fun weather(place: String): Weather =
         Weather.parse(http("GET", Weather.url(Place.parse(place) ?: error("yer anlaşılamadı")), ""))

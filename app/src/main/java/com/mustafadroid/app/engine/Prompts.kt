@@ -2,6 +2,7 @@ package com.mustafadroid.app.engine
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -31,6 +32,9 @@ object Prompts {
         } finally { waiting.remove(id) }
     }
 
+    val open: MutableSet<Activity> = ConcurrentHashMap.newKeySet()
+    fun clear() = open.forEach { a -> a.runOnUiThread { a.finish() } }
+
     fun isWaiting(id: String?) = id != null && waiting.containsKey(id)
     fun answer(id: String?, value: String) { id?.let { waiting[it]?.complete(value) } }
 }
@@ -43,6 +47,19 @@ class PromptActivity : Activity() {
         id = intent.getStringExtra("id")
         // Süreç yeniden başladıysa soran makro artık yok.
         if (!Prompts.isWaiting(id)) { finish(); return }
+        Prompts.open += this
+        when (intent.getStringExtra("kind")) {
+            "auth" -> {
+                @Suppress("DEPRECATION") // Yerine gelen pencere desen ve PIN'i her sürümde birlikte sunmuyor.
+                val i = getSystemService(KeyguardManager::class.java).createConfirmDeviceCredentialIntent(intent.getStringExtra("title"), intent.getStringExtra("text"))
+                if (i == null) finish() else if (savedInstanceState == null) startActivityForResult(i, 1)
+                return
+            }
+            "file" -> {
+                if (savedInstanceState == null) runCatching { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 2) }.onFailure { finish() }
+                return
+            }
+        }
         val text = intent.getStringExtra("text").orEmpty()
         val title = intent.getStringExtra("title").orEmpty()
         val b = AlertDialog.Builder(this).setOnDismissListener { finish() }
@@ -68,7 +85,14 @@ class PromptActivity : Activity() {
         b.show()
     }
 
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(request: Int, result: Int, data: Intent?) {
+        if (result == RESULT_OK) Prompts.answer(id, if (request == 1) "evet" else data?.data?.also { runCatching { contentResolver.takePersistableUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION) } }?.toString().orEmpty())
+        finish()
+    }
+
     override fun onDestroy() {
+        Prompts.open -= this
         // Cevap verildiyse bu çağrı etkisizdir.
         if (isFinishing) Prompts.answer(id, "")
         super.onDestroy()
@@ -79,9 +103,10 @@ class PromptActivity : Activity() {
 class RunActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        intent.getStringExtra(EXTRA_ICON)?.let { Engine.fire(Event("icon_shortcut", mapOf("text" to it))) }
         intent.getStringExtra(EXTRA_MACRO)?.let { Engine.runNow(it, Event("shortcut")) }
         finish()
     }
 
-    companion object { const val EXTRA_MACRO = "macro" }
+    companion object { const val EXTRA_MACRO = "macro"; const val EXTRA_ICON = "icon_text" }
 }

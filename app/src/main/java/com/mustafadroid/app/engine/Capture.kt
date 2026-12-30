@@ -63,6 +63,7 @@ private class Output(private val context: Context, kind: String) {
     init {
         val (base, folder, mime) = when (kind) {
             "photo" -> Triple(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, "Pictures/mustafadroid", "image/jpeg")
+            "png" -> Triple(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, "Pictures/mustafadroid", "image/png")
             "video" -> Triple(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, "Movies/mustafadroid", "video/mp4")
             else -> Triple(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, "Music/mustafadroid", "audio/mp4")
         }
@@ -77,6 +78,13 @@ private class Output(private val context: Context, kind: String) {
     fun open(): ParcelFileDescriptor = context.contentResolver.openFileDescriptor(uri, "rw") ?: error("dosya açılamadı")
     fun keep(): String { context.contentResolver.update(uri, ContentValues().apply { put("is_pending", 0) }, null, null); return uri.toString() }
     fun drop() { context.contentResolver.delete(uri, null, null) }
+}
+
+/** Resmi Resimler/mustafadroid klasörüne yazar, adresini döndürür. */
+fun savePicture(context: Context, bitmap: android.graphics.Bitmap): String {
+    if (Build.VERSION.SDK_INT < 29) error("Android 10 gerekiyor")
+    val out = Output(context, "png")
+    try { ParcelFileDescriptor.AutoCloseOutputStream(out.open()).use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }; return out.keep() } catch (e: Throwable) { out.drop(); throw e }
 }
 
 class CaptureActivity : Activity() {

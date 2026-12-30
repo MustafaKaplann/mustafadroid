@@ -9,9 +9,14 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.pm.ShortcutInfo
+import android.content.pm.ShortcutManager
+import android.graphics.drawable.Icon
 import android.nfc.NfcAdapter
+import android.os.Build
 import android.os.Bundle
 import android.provider.Telephony
+import android.view.View
 import android.widget.RemoteViews
 import com.mustafadroid.app.R
 import com.mustafadroid.app.core.Event
@@ -39,7 +44,17 @@ class MacroWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         val views = RemoteViews(context.packageName, R.layout.widget)
         views.setOnClickPendingIntent(R.id.widget, RunReceiver.pending(context, RunReceiver.WIDGET))
+        val text = Engine.store.settings.value["widget_text"].orEmpty()
+        views.setTextViewText(R.id.widget_text, text)
+        views.setViewVisibility(R.id.widget_text, if (text.isEmpty()) View.GONE else View.VISIBLE)
         manager.updateAppWidget(ids, views)
+    }
+
+    companion object {
+        fun refresh(c: Context) {
+            val m = AppWidgetManager.getInstance(c)
+            MacroWidget().onUpdate(c, m, m.getAppWidgetIds(ComponentName(c, MacroWidget::class.java)))
+        }
     }
 }
 
@@ -82,10 +97,24 @@ class ShareActivity : Activity() {
 
 object Entrances {
     fun update(c: Context) {
-        for ((cls, type) in listOf(NfcActivity::class.java to "nfc_tag", ShareActivity::class.java to "share_text")) {
+        for ((cls, type) in listOf("NfcActivity" to "nfc_tag", "ShareActivity" to "share_text", "AssistActivity" to "assistant", "MacroControls" to "power_menu")) {
+            if (cls == "MacroControls" && Build.VERSION.SDK_INT < 30) continue
             val state = if (Engine.uses(type)) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
-            val name = ComponentName(c, cls)
+            val name = ComponentName(c, "com.mustafadroid.app.engine.$cls")
             if (c.packageManager.getComponentEnabledSetting(name) != state) c.packageManager.setComponentEnabledSetting(name, state, PackageManager.DONT_KILL_APP)
         }
+        runCatching { iconShortcuts(c) }.onFailure { Engine.store.addLog("Hata, simge menüsü: ${it.message}") }
+    }
+
+    private fun iconShortcuts(c: Context) {
+        val sm = c.getSystemService(ShortcutManager::class.java)
+        val old = sm.dynamicShortcuts.map { it.id }.filter { it.startsWith("icon:") }.toSet()
+        val labels = Engine.items("icon_shortcut").map { it["text"].trim() }.filter { it.isNotEmpty() }.distinct().take(4)
+        if (old == labels.map { "icon:$it" }.toSet()) return
+        if (old.isNotEmpty()) sm.removeDynamicShortcuts(old.toList())
+        if (labels.isNotEmpty()) sm.addDynamicShortcuts(labels.map {
+            ShortcutInfo.Builder(c, "icon:$it").setShortLabel(it).setIcon(Icon.createWithResource(c, R.mipmap.ic_launcher))
+                .setIntent(Intent(c, RunActivity::class.java).setAction(Intent.ACTION_VIEW).putExtra(RunActivity.EXTRA_ICON, it)).build()
+        })
     }
 }

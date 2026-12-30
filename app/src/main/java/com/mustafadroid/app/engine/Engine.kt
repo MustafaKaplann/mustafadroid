@@ -52,6 +52,7 @@ object Engine {
         actions = DeviceActions(context)
         facts = DeviceFacts(context, scope)
         overlays = Overlays(context)
+        layers = Layers(context)
         scope.launch { combine(store.macros, store.paused, store.settings) { _, _, _ -> active() }.distinctUntilChanged().collect { refresh() } }
         scope.launch { fire(Event("app_started")) }
     }
@@ -109,6 +110,16 @@ object Engine {
     fun active(): List<Macro> = if (store.paused.value) emptyList() else store.macros.value.filter { it.enabled && (it.category.isBlank() || categoryEnabled(it.category)) }
 
     lateinit var overlays: Overlays private set
+    lateinit var layers: Layers private set
+
+    /** İç içe parçaların metni ancak gösterilirken dolar. */
+    fun fill(text: String, event: Event, macroName: String) = deviceState(event, macroName).fill(text)
+
+    fun setVar(name: String, value: String) {
+        val old = store.vars.value[name]
+        store.setVar(name, value)
+        if (old != value) fire(Event("variable", mapOf("var_name" to name, "var_value" to value)))
+    }
 
     /** Dinlenmesi gereken bütün tetikleyiciler: etkin makrolarınki, grupların içindekiler ve beklenen olaylar. */
     private fun watched(): List<Item> = (active().flatMap { it.triggers } + waits.values.flatMap { it.items }).flatMap { it.withChildren() }
@@ -121,6 +132,7 @@ object Engine {
         if (!idle()) runCatching { context.startForegroundService(Intent(context, EngineService::class.java)) }.onFailure { store.addLog("Servis başlatılamadı: ${it.message}") }
         scheduleNext()
         overlays.setButtons(items("floating").map { it["text"] }.filter { it.isNotBlank() }.toSet())
+        layers.update()
         Entrances.update(context)
     }
 
@@ -261,6 +273,11 @@ object Engine {
         return when (name.substringBefore(':')) {
             "macro_enabled" -> store.macros.value.firstOrNull { it.id == id }?.let { if (it.enabled) "on" else "off" }
             "macro_running" -> if (running.containsKey(id)) "on" else "off"
+            "scene" -> if (layers.sceneShown(id)) "on" else "off"
+            "drawer" -> if (layers.has("drawer")) "on" else "off"
+            "overlay_text" -> if (overlays.textShown) "on" else "off"
+            "floating" -> if (overlays.shown(id)) "on" else "off"
+            "tile" -> store.settings.value["tile_state"] ?: "off"
             "app_enabled" -> if (store.paused.value) "off" else "on"
             "mode" -> mode()
             "category_enabled" -> if (categoryEnabled(id)) "on" else "off"
@@ -281,7 +298,7 @@ object Engine {
                 "lock" -> action["name"].trim().let { if (it !in held) held[it] = locks.getOrPut(it) { Mutex() }.also { m -> m.lock() } }
                 "unlock" -> held.remove(action["name"].trim())?.unlock() ?: error("bu kilit alınmamış")
                 "macro_run" -> runOther(action)
-                else -> actions.perform(action, event, ::setVar)
+                else -> actions.perform(action, event, { fill(it, event, macro.name) }, ::setVar)
             }
             return emptyMap()
         }
@@ -318,11 +335,7 @@ object Engine {
             if (event.type != "macro_error") fire(Event("macro_error", mapOf("macro_id" to macro.id, "failed_macro" to macro.name, "error" to "$title: $message")))
         }
         override fun getVars() = store.vars.value
-        override fun setVar(name: String, value: String) {
-            val old = store.vars.value[name]
-            store.setVar(name, value)
-            if (old != value) fire(Event("variable", mapOf("var_name" to name, "var_value" to value)))
-        }
+        override fun setVar(name: String, value: String) = Engine.setVar(name, value)
         override fun removeVar(name: String) = store.removeVar(name)
         override fun log(message: String) = store.addLog("${macro.name}: $message")
     }

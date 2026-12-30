@@ -1,40 +1,30 @@
 # Kalan özellikler
 
-MacroDroid 6.3.6 envanterinde karşılığı işaretlenmemiş satırların gruplanmış hâli (2026-12-30, 0.5.0 sonrası). Adlar APK'daki sınıf adlarıdır; bazıları aynı özelliğin birden çok parçasıdır. Gruplama sınıf adına bakılarak yapıldı, her biri tek tek denenmedi.
+MacroDroid 6.3.6 envanterinde karşılığı işaretlenmemiş satırların gruplanmış hâli (2026-12-30, 0.6.0 sonrası). Adlar APK'daki sınıf adlarıdır; bazıları aynı özelliğin birden çok parçasıdır. Gruplama sınıf adına bakılarak yapıldı, her biri tek tek denenmedi.
 
 | Grup | Tetikleyici | Eylem | Kısıt | Toplam |
 |---|---|---|---|---|
-| Ekranı okuma ve kullanma | 5 | 14 | 0 | 19 |
-| Kendi ekranları, menüler ve başlatma yolları | 16 | 15 | 5 | 36 |
-| Dosya, web ve bağlantı | 5 | 7 | 0 | 12 |
+| Ekranı okuma ve kullanma | 0 | 4 | 0 | 4 |
+| Dosya, web ve bağlantı | 5 | 6 | 0 | 11 |
 | Yapay zekâ, çeviri ve betik | 1 | 13 | 0 | 14 |
 | Bilgisayardan bir kez izin veya Shizuku isteyenler | 4 | 33 | 4 | 41 |
 | Ek cihaz, başka uygulama veya sunucu isteyenler | 15 | 12 | 6 | 33 |
 | Eklenmesi uygun olmayanlar | 2 | 5 | 2 | 9 |
 | Karşılığı zaten olanlar veya iç sınıflar | 3 | 11 | 0 | 14 |
-| **Toplam** | 51 | 110 | 17 | 178 |
+| **Toplam** | 30 | 84 | 12 | 126 |
 
 ## Ekranı okuma ve kullanma
 
 Telefonda yapılabilir.
 
-- **Tetikleyici:** KeyboardOpenClose, UIClick, Swipe, Toast, VolumeLongPress
-- **Eylem:** CaptureNextClickXY, CheckImageOnScreen, CheckPixelColor, CheckTextInScreenshot, ReadScreenshotContents, OCR, ReadQRCode, GenerateQRCode, GetTextByViewId, GetUiLayout, LaunchAndPress, CloseApplication, KeepAwake, ForceScreenRotation
-
-## Kendi ekranları, menüler ve başlatma yolları
-
-Telefonda yapılabilir; en çok arayüz işi burada.
-
-- **Tetikleyici:** CustomScene, InvokedByScene, DrawerOpenClose, InvokedByDrawer, InvokedByOverlayBar, InvokedByAnimationOverlay, InvokedByOptionDialog, FloatingTextClicked, FloatingTextShownHidden, InvokedByFloatingText, InvokedByFloatingTextLongClick, InvokedByPowerMenu, HomeButtonLongPress, AssistantActivated, PowerButtonLongPress, MacroDroidIconLongPressShortcut
-- **Eylem:** CustomScene, HideScene, MacroDroidDrawer, AnimationOverlay, OverlayDialog, ClearDialog, FloatingButtonConfigure, BubbleNotification, DimScreen, BlockTouches, CreateChart, SetQuickSettingsState, ConfigureWidgetButton, RefreshWidget, AuthenticateUser
-- **Kısıt:** CustomScene, DrawerState, FloatingButton, FloatingText, QuickTileState
+- **Eylem:** CheckTextInScreenshot, ReadScreenshotContents, OCR, ReadQRCode
 
 ## Dosya, web ve bağlantı
 
 Telefonda yapılabilir.
 
 - **Tetikleyici:** FileChanged, FileOpened, ShareFile, LinkOpened, HttpServer
-- **Eylem:** FileOperationAllFiles, FileSelection, OpenFile, UploadPhoto, UDPCommand, HttpServerResponse, ConnectivityCheck
+- **Eylem:** FileOperationAllFiles, OpenFile, UploadPhoto, UDPCommand, HttpServerResponse, ConnectivityCheck
 
 ## Yapay zekâ, çeviri ve betik
 

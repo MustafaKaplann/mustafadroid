@@ -19,6 +19,7 @@ object MagicText {
         "call_number" to "Arayan veya aranan numara", "call_name" to "Arayanın rehberdeki adı", "sms_to" to "Gönderilen SMS'in alıcısı", "file_name" to "Çekilen dosyanın adı", "file_uri" to "Çekilen dosyanın adresi",
         "track_title" to "Çalan şarkı", "track_artist" to "Çalan sanatçı", "ip" to "Yeni IP adresi", "setting_value" to "Değişen sistem ayarının değeri",
         "weather_degrees" to "Hava sıcaklığı (°C)", "weather_state" to "Hava durumu", "weather_humidity" to "Nem (%)", "weather_wind" to "Rüzgâr (km/sa)",
+        "clicked_text" to "Dokunulan öğenin yazısı", "toast_text" to "Kısa mesajın metni", "button" to "Kendi ekranımda basılan düğme",
         "bt_name" to "Bluetooth cihazının adı", "var_value" to "Değişen değişkenin yeni değeri",
     )
 

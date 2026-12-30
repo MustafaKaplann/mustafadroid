@@ -34,9 +34,9 @@ import java.util.UUID
 
 private val macroSaver = Saver<MutableState<Macro>, String>({ Json.encodeToString(it.value) }, { mutableStateOf(Json.decodeFromString<Macro>(it)) })
 
-private fun Macro.list(k: Kind) = when (k) { Kind.TRIGGER -> triggers; Kind.ACTION -> actions; Kind.CONSTRAINT -> constraints }
+private fun Macro.list(k: Kind) = when (k) { Kind.TRIGGER -> triggers; Kind.ACTION -> actions; Kind.CONSTRAINT -> constraints; Kind.ELEMENT -> emptyList() }
 private fun Macro.with(k: Kind, l: List<Item>) = when (k) {
-    Kind.TRIGGER -> copy(triggers = l); Kind.ACTION -> copy(actions = l); Kind.CONSTRAINT -> copy(constraints = l)
+    Kind.TRIGGER -> copy(triggers = l); Kind.ACTION -> copy(actions = l); Kind.CONSTRAINT -> copy(constraints = l); Kind.ELEMENT -> this
 }
 
 /** Blok açan eylem eklenince sonu da birlikte gelir. */
@@ -95,7 +95,7 @@ fun EditorScreen(initial: Macro, onClose: () -> Unit) {
             OutlinedTextField(draft.name, { draft = draft.copy(name = it); error = null }, Modifier.fillMaxWidth(), label = { Text("Makro adı") }, singleLine = true)
             OutlinedTextField(draft.category, { draft = draft.copy(category = it) }, Modifier.fillMaxWidth(), label = { Text("Grup (isteğe bağlı), ör. Ev") }, singleLine = true)
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            Kind.entries.forEach { kind ->
+            listOf(Kind.TRIGGER, Kind.ACTION, Kind.CONSTRAINT).forEach { kind ->
                 Section(kind, draft, names,
                     onAdd = { picking = Target(kind, it) }, onEdit = { editing = Editing(Target(kind), it) },
                     onChange = { draft = draft.with(kind, it); error = null },
@@ -134,7 +134,7 @@ private fun Section(
             if (list.isEmpty()) Text(when (kind) {
                 Kind.TRIGGER -> "Makroyu ne başlatsın? Birden çok eklersen herhangi biri yeter."
                 Kind.ACTION -> "Ne yapılsın? Sırayla çalışır."
-                Kind.CONSTRAINT -> "İsteğe bağlı: hangi şartla çalışsın?"
+                else -> "İsteğe bağlı: hangi şartla çalışsın?"
             }, Modifier.padding(vertical = 12.dp), style = MaterialTheme.typography.bodyMedium)
             if (kind == Kind.CONSTRAINT && list.size > 1) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(!macro.anyConstraint, { onMode(false) }, { Text("Hepsi sağlansın") })
@@ -202,7 +202,7 @@ private fun ItemDialog(kind: Kind, item: Item, apps: Map<String, String>, macros
                     OutlinedButton(onClick = { request(a) }) { Text("İzin ver") }
                 }
                 def.fields.forEach { f ->
-                    FieldInput(f, params[f.key].orEmpty(), apps, macros, magic = kind == Kind.ACTION && !f.isName) { params = params + (f.key to it); error = null }
+                    FieldInput(f, params[f.key].orEmpty(), apps, macros, magic = (kind == Kind.ACTION || kind == Kind.ELEMENT) && !f.isName) { params = params + (f.key to it); error = null }
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }

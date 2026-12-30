@@ -3,16 +3,19 @@ package com.mustafadroid.app.engine
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.accessibilityservice.GestureDescription
+import android.graphics.Bitmap
 import android.graphics.Path
 import android.graphics.Rect
+import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
+import android.view.Display
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import com.mustafadroid.app.core.Event
-import com.mustafadroid.app.core.Item
+import com.mustafadroid.app.core.Lists
 import kotlinx.coroutines.*
 
 /**
@@ -39,17 +42,38 @@ class UiService : AccessibilityService() {
 
     private suspend fun listenAsNeeded() = withContext(Dispatchers.Main) {
         val info = serviceInfo ?: return@withContext
-        info.eventTypes = when {
-            Engine.uses("screen_text") -> AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED or AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
-            Engine.uses("recents") -> AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
-            else -> 0
-        }
+        var types = 0
+        if (Engine.uses("screen_text")) types = types or AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
+        if (Engine.uses("screen_text", "recents")) types = types or AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+        if (Engine.uses("ui_click")) types = types or AccessibilityEvent.TYPE_VIEW_CLICKED
+        if (Engine.uses("toast")) types = types or AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED
+        if (Engine.uses("keyboard")) { types = types or AccessibilityEvent.TYPE_WINDOWS_CHANGED; if (keyboard == null) keyboard = keyboardVisible() } else keyboard = null
+        info.eventTypes = types
         val base = AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
-        info.flags = if (Engine.uses("volume_key")) base or AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS else base
+        info.flags = if (Engine.uses("volume_key", "volume_long")) base or AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS else base
         serviceInfo = info
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        val app = event?.packageName?.toString().orEmpty()
+        fun words() = event?.text.orEmpty().joinToString(" ").ifBlank { event?.contentDescription?.toString().orEmpty() }.trim()
+        when (event?.eventType) {
+            AccessibilityEvent.TYPE_VIEW_CLICKED -> {
+                if (!event.isPassword) Engine.fire(Event("ui_click", mapOf("app_package" to app, "app_name" to Engine.appName(app), "clicked_text" to words())))
+                return
+            }
+            AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED -> {
+                // Bildirimler de bu türle gelir; onlar için ayrı tetikleyici var.
+                if (event.className?.contains("Toast") == true && app != packageName) Engine.fire(Event("toast", mapOf("app_package" to app, "app_name" to Engine.appName(app), "toast_text" to words())))
+                return
+            }
+            AccessibilityEvent.TYPE_WINDOWS_CHANGED -> {
+                val now = keyboardVisible()
+                if (keyboard != null && keyboard != now) Engine.fire(Event("keyboard", mapOf("state" to if (now) "on" else "off")))
+                keyboard = now
+                return
+            }
+        }
         if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && Engine.uses("recents") && event.className?.contains("recents", ignoreCase = true) == true) Engine.fire(Event("recents"))
         if (!Engine.uses("screen_text")) return
         // Ekran sürekli değişirken her olayda değil, en çok yarım saniyede bir okunur.
@@ -65,14 +89,26 @@ class UiService : AccessibilityService() {
         fresh.forEach { Engine.fire(Event("screen_text", mapOf("text" to it))) }
     }
 
+    private var keyboard: Boolean? = null
     private var swallowed = 0
+    private var longJob: Job? = null
+    @Volatile private var longDone = false
     override fun onKeyEvent(event: KeyEvent): Boolean {
         val key = when (event.keyCode) { KeyEvent.KEYCODE_VOLUME_UP -> "up"; KeyEvent.KEYCODE_VOLUME_DOWN -> "down"; else -> return false }
+        val block = Engine.items("volume_key").any { it["key"] == key && it["block"] == "yes" }
         if (event.action == KeyEvent.ACTION_DOWN) {
-            val block = Engine.items("volume_key").any { it["key"] == key && it["block"] == "yes" }
-            swallowed = if (block) event.keyCode else 0
-            if (event.repeatCount == 0) Engine.fire(Event("volume_key", mapOf("key" to key)))
-            return block
+            val long = Engine.items("volume_long").any { it["key"] == key }
+            swallowed = if (block || long) event.keyCode else 0
+            if (event.repeatCount == 0) {
+                if (long) { longDone = false; longJob = scope.launch { delay(600); longDone = true; Engine.fire(Event("volume_long", mapOf("key" to key))) } }
+                Engine.fire(Event("volume_key", mapOf("key" to key)))
+            }
+            return block || long
+        }
+        longJob?.let {
+            it.cancel(); longJob = null
+            // Tuş uzun basış için tutulmuştu; kısa basıldıysa sesi biz değiştiririz.
+            if (!longDone && !block) getSystemService(AudioManager::class.java).adjustSuggestedStreamVolume(if (key == "up") AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER, AudioManager.USE_DEFAULT_STREAM_TYPE, AudioManager.FLAG_SHOW_UI)
         }
         // Basılışı yutulan tuşun bırakılışı da yutulmalı.
         return event.keyCode == swallowed
@@ -117,6 +153,34 @@ class UiService : AccessibilityService() {
         if (target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) return
         val r = Rect().also(found::getBoundsInScreen)
         gesture(Path().apply { moveTo(r.exactCenterX().coerceAtLeast(0f), r.exactCenterY().coerceAtLeast(0f)) }, 60)
+    }
+
+    fun textOf(id: String): String = label(rootInActiveWindow?.findAccessibilityNodeInfosByViewId(id)?.firstOrNull { it.isVisibleToUser && !it.isPassword } ?: error("öğe bulunamadı: $id"))
+
+    fun layout(): String {
+        val (w, h) = size()
+        val rows = ArrayList<Map<String, String>>()
+        walk { n ->
+            val r = Rect().also(n::getBoundsInScreen)
+            if (n.viewIdResourceName != null || label(n).isNotBlank()) rows += mapOf("kimlik" to n.viewIdResourceName.orEmpty(), "metin" to label(n), "tur" to n.className?.toString().orEmpty().substringAfterLast('.'),
+                "x" to "${(r.exactCenterX() * 100 / w).toInt()}", "y" to "${(r.exactCenterY() * 100 / h).toInt()}")
+            rows.size >= 400
+        }
+        return Lists.of(rows)
+    }
+
+    suspend fun screenshot(): Bitmap {
+        if (Build.VERSION.SDK_INT < 30) error("Android 11 gerekiyor")
+        repeat(3) {
+            val done = CompletableDeferred<Bitmap?>()
+            takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor, object : TakeScreenshotCallback {
+                override fun onSuccess(r: ScreenshotResult) { done.complete(r.hardwareBuffer.use { Bitmap.wrapHardwareBuffer(it, r.colorSpace)?.copy(Bitmap.Config.ARGB_8888, false) }) }
+                override fun onFailure(code: Int) { done.complete(null) }
+            })
+            withTimeoutOrNull(5000) { done.await() }?.let { return it }
+            delay(1100) // Sistem saniyede birden çok görüntü vermiyor.
+        }
+        error("ekran görüntüsü alınamadı; erişilebilirlik iznini kapatıp yeniden açman gerekebilir")
     }
 
     /** Düğme ekrana gelene kadar bekler. */

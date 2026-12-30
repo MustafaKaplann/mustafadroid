@@ -128,3 +128,14 @@ Hepsi `C:\Users\Mustafa\mustafadroid-tools` altında; bilgisayardaki mevcut Node
 - **Kontroller:** 56/56 test, lint hatası yok; her parçanın kod karşılığı tarandı.
 - **Yapılmadı:** 0.5.0 cihazda çalıştırılmadı.
 - SHA-256 `89d7fd8ebe7dea52eb028631e100ca18242d1c0e1e137dd84fb53970038339a3`. Drive'daki `mustafadroid.apk` bu sürümle değiştirildi.
+
+### Sürüm 0.6.0 (04:17'de tamamlandı)
+- **Sayılar:** 102 tetikleyici, 165 eylem, 81 kısıt.
+- **Ekranı kullanma:** klavye, dokunma, toast, ses tuşuna uzun basma ve kenardan kaydırma tetikleyicileri; nokta rengi, ekranda resim arama, öğe okuma, ekran yapısı, uygulamayı zorla durdurma, ekranı açık tutma, yön zorlama.
+- **Kendi ekranları:** yazı, düğme, yazı kutusu, anahtar, kaydırıcı, resim ve ilerleme çubuğundan kurulan ekranlar; çekmece, çubuk, animasyon, balon, karartma, dokunma engeli, grafik, karekod oluşturma, kimlik doğrulama.
+- **Başlatma yolları:** cihaz denetimleri, asistan tuşu, simge menüsü; kutucuk ve araç yazısı.
+- Karekod üretici kütüphanesiz yazıldı; farklı uzunlukta 5 karekod OpenCV ile okunup metni aynı çıktı.
+- **Bekleyen:** OCR, ekran görüntüsünde metin arama ve karekod okuma ek kütüphane istiyor; indirme için Mustafa'nın izni gerekiyor.
+- **Kontroller:** 59/59 test, lint hatası yok; her parçanın kod karşılığı tarandı.
+- **Yapılmadı:** 0.6.0 cihazda çalıştırılmadı.
+- SHA-256 `f53c1fc22f91b4109f621b65606629a7c26aa7e8645a55a1659f71f88cfca4ae`. Drive'daki `mustafadroid.apk` bu sürümle değiştirildi.

@@ -51,3 +51,12 @@ G-003 için SHA-256: `61c4a11e74ae8b812a066ab922297bcdf24d3cd44916dc87fc0d9791d0
 | G-028 | 2026-12-30 | Yedekten gelen uygulama kısayolu uygulamanın kapalı ekranlarını açabilir | orta | Önlem: kendi paketimize giden ve seçicili kısayollar reddediliyor |
 | G-029 | 2026-12-30 | Hava durumu sorgusu konumu dışarı verir | orta | Önlem: yer yaklaşık bir kilometreye yuvarlanıyor (testli), ekranda yazıyor |
 | G-030 | 2026-12-30 | SMS iletme döngüye girip ücret yazabilir | orta | Önlem: geldiği numaraya iletilmez, toplam dakikada 5 SMS sınırı geçerli |
+
+### 0.6.0 ile eklenenler
+
+| No | Tarih | Konu | Önem | Durum |
+|---|---|---|---|---|
+| G-031 | 2026-12-30 | Erişilebilirlik servisi artık ekran görüntüsü alabiliyor | yüksek | Önlem: yalnız "nokta rengi" ve "resim ara" eylemlerinde alınır, bellekte kalır, kaydedilmez ve gönderilmez |
+| G-032 | 2026-12-30 | Tam ekran katman veya dokunma engeli telefonu kullanılmaz yapabilir | orta | Önlem: geri tuşu ve kapatma düğmesi, engelde süre sınırı (en çok 10 dakika) ve beş hızlı dokunuşla kaldırma |
+| G-033 | 2026-12-30 | Dokunulan öğelerin yazısı okunuyor | orta | Önlem: yalnız ilgili tetikleyici varken dinlenir, şifre kutuları atlanır, günlüğe yazılmaz |
+| G-034 | 2026-12-30 | Cihaz denetimleri düğmesi kilit ekranından çalışabilir | orta | Önlem: Android'in varsayılan kilit açma isteği değiştirilmedi. Cihazda sınanmadı |
