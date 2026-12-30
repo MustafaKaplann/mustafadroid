@@ -218,3 +218,4 @@ Hepsi `C:\Users\Mustafa\mustafadroid-tools` altında; bilgisayardaki mevcut Node
 - **Denenmedi:** Mustafa'nın telefonu ve Android 10 sonrası. Ekran üstü pencere, metin baloncuğu ve sahne renkleri değişti ama ekranda görülmedi. Tarih seçici, eklenti, resim ve harita alanları tek tek açılmadı. Saat uygulamasının görünümü değişmedi.
 - **Not:** LDPlayer, kurulumdan hemen sonra açılan uygulamayı bir kez kendisi kapattı (günlükte "remove task"); uygulama çökmesi değildi.
 - SHA-256 `37a6e76f96dace1e6a6e4dd80a9628ee0ce8c187afaad6cb146b59d5b8a0cdb0`. İmza 0.11.0 ile aynı.
+- Drive'daki `mustafadroid.apk` bu sürümle değiştirildi; buluta ulaştığı doğrulandı.
