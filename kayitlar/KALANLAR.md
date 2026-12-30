@@ -11,7 +11,7 @@ MacroDroid 6.3.6 envanterinde karşılığı işaretlenmemiş satırların grupl
 
 ## Ek cihaz, başka uygulama veya sunucu isteyenler
 
-Saat uygulaması 0.10.0'da yazıldı; bu beşi ayrıca Google'ın kütüphanelerini ister: kadran bilgisi için `androidx.wear.watchface`, saat panosu için `androidx.wear.tiles`, uyku ve egzersiz için `androidx.health`. Düşme algılamanın hangi kütüphaneyle geldiği okunan belgelerde yazmıyor. İndirme izni ve denemek için Wear OS saat gerekir (K-014).
+**Kapsam dışı (Mustafa, 2026-12-30, K-016):** Wear OS saati yok, bu beşi yapılmayacak. İleride saat alınırsa Google'ın kütüphaneleri gerekir: kadran bilgisi için `androidx.wear.watchface`, saat panosu için `androidx.wear.tiles`, uyku ve egzersiz için `androidx.health`. Düşme algılamanın hangi kütüphaneyle geldiği okunan belgelerde yazmıyor.
 
 - **Tetikleyici:** WearOSComplicationClick, WearOsActivity, WearOsFallDetected
 - **Eylem:** WearOsComplication, WearOsDashboard

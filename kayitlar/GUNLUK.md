@@ -185,3 +185,7 @@ Hepsi `C:\Users\Mustafa\mustafadroid-tools` altında; bilgisayardaki mevcut Node
 - **Kontroller:** 78/78 test, iki uygulamada da lint hatası yok, her parçanın kod karşılığı tarandı.
 - **Yapılmadı:** Telefon ve saat uygulaması cihazda çalıştırılmadı; Bluetooth bağlantısı gerçek bir saatle denenmedi.
 - SHA-256 `2ea3401c96613b737b0f90666776917fee90add5bd39693da35c49459ed17d7e`. Drive'daki `mustafadroid.apk` bu sürümle değiştirildi.
+
+### Hedef listelerin kapanışı (2026-12-30)
+- Mustafa'nın saati olmadığı için kalan 5 saat özelliği kapsam dışı bırakıldı (K-016). Kod değişmedi, yeni sürüm çıkmadı.
+- Sıradaki: 0.10.0'ın telefonda denenmesi. Telefonda denenen son sürüm hâlâ 0.3.0.

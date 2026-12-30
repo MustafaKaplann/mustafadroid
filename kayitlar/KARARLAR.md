@@ -71,3 +71,8 @@ Her karar: ne seçildi, neden, kim karar verdi. Değişen karar silinmez; yeni k
 - **Karar veren:** Claude, K-011 kapsamında.
 - **Karar:** Google'ın saat kütüphanesi yerine Android'in kendi Bluetooth bağlantısı kullanıldı; indirme gerekmedi. K-014'teki 7 özellikten ikisi böylece yapıldı, beşi hâlâ Mustafa'nın indirme iznini bekliyor.
 - **Kimlik:** Saat uygulaması telefondakiyle aynı kimliği ve imzayı taşır; ileride Google'ın haberleşme yolu eklenirse bu şart.
+
+## K-016 · Kalan 5 saat özelliği kapsam dışı (2026-12-30)
+- **Karar veren:** Mustafa ("saat yok, atla").
+- **Karar:** Kadran bilgisi, kadrana dokunma, saat panosu, adım/uyku/egzersiz olayları ve düşme algılama yapılmayacak. Saat kütüphaneleri indirilmeyecek.
+- **Sonuç:** İki hedef listedeki 303 özelliğin 298'i yazıldı, 5'i kapsam dışı; yazılacak özellik kalmadı. K-014'ün saat kısmı kapandı, çevrimdışı yazı okuma (OCR) kararı açık.
