@@ -31,3 +31,10 @@ Her inceleme: neye bakıldı, ne bulundu, ne görülemedi.
 - **Uygulandı:** Kaydet düğmesinden sarının kaldırılması, metin kutusu etiketinin arkasındaki yama, eylem ekleme durağının köşeli olması, grup içindeki yanıltıcı arama metni, izin kartlarında dar metin sütunu, ekle düğmesinin kartı örtmesi.
 - **Uygulanmadı:** "Duraklar kartlarla çakışıyor" (görüntüde çakışma yok), tabela saatlerini soldurmak ve tabelayı tek satıra indirmek (tasarımın ana öğesi), günlük satırlarını hatla bağlamak.
 - **Görülemeyen:** Hareket, dokunma ve gerçek telefondaki görünüm.
+
+## I-006 · MacroDroid herkese açık şablon mağazası (2026-12-30)
+- **Soru (Mustafa):** İnsanların paylaştığı şablonlara erişilebiliyor mu?
+- **Sonuç:** Evet. https://templates.macrodroid.com giriş istemeden açılıyor; giriş yalnız şablonu telefona göndermek için gerekiyor. Sayfanın kullandığı liste `GET /api/templates` (`orderBy`, `categoryId`, `searchTerm`, `start`, `pageSize`); 26 kategori var.
+- **İçerik:** Her kayıtta ad, açıklama, yıldız ve makronun tamamı var (`json` alanı, URL kodlamalı JSON: `m_triggerList`, `m_actionList`, `m_constraintList`). En çok yıldızlı 20 şablon denendi, 20'si de okundu.
+- **Sınır:** Toplu indirme yapılmadı. `macrodroid.com/robots.txt` yapay zekâ eğitimini kapatıyor (`ai-train=no, use=reference`) ve AI tarayıcılarını engelliyor; şablon alt adresinde robots dosyası yok. Şablonlar yazarlarına ait: fikir ve eksik özellik bulmak için bakılır, uygulamaya kopyalanmaz.
+- **Bizde durum:** `Backup.decode` yalnız mustafadroid yedeğini açıyor; MacroDroid makrosu içe aktarılamıyor.
