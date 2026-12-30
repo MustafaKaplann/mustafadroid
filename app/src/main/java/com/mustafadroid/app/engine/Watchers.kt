@@ -285,6 +285,7 @@ class Watchers(private val context: Context, private val scope: CoroutineScope) 
 
     private val http = HttpServer(scope)
     private val webhooks = Webhooks(scope)
+    private val watchLink = WatchBridge(context, scope)
     private val plugins = Plugins.Watch(context, scope).let { Toggle(it::start, it::stop) }
 
     // --- Spotify ---
@@ -366,6 +367,7 @@ class Watchers(private val context: Context, private val scope: CoroutineScope) 
         logcat.set(want("logcat", Access.LOGS))
         http.update(if (closed) emptySet() else (Engine.items("http_request") + Engine.items("mcp")).filter { it["key"].isNotBlank() }.mapNotNull { it["port"].trim().toIntOrNull() }.toSet())
         webhooks.update(if (closed) emptySet() else Engine.items("webhook").filter { UrlPolicy.error(it["server"]) == null && it["topic"].isNotBlank() }.map { it["server"].trim().trimEnd('/') to it["topic"].trim() }.toSet())
+        watchLink.update(!closed && want("watch_button", Access.BLUETOOTH))
         plugins.set(want("plugin")); spotify.set(want("spotify"))
         stepper.set(want("activity", Access.ACTIVITY))
         moving.set(want("activity", Access.ACTIVITY) && Engine.items("activity").any { it["state"] == "vehicle" } && Accesses.foregroundLocation(context))
@@ -376,7 +378,7 @@ class Watchers(private val context: Context, private val scope: CoroutineScope) 
         closed = true
         loop.cancel()
         listOf(sms.toggle, photos.toggle, videos.toggle, mic, stepper, moving, logcat, plugins, spotify).forEach { it.set(false) }
-        http.update(emptySet()); webhooks.update(emptySet())
+        http.update(emptySet()); webhooks.update(emptySet()); watchLink.update(false)
         main.post { button.set(false); track.set(false) }
         stopScan()
     }

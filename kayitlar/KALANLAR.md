@@ -1,20 +1,20 @@
 # Kalan özellikler
 
-MacroDroid 6.3.6 envanterinde karşılığı işaretlenmemiş satırların gruplanmış hâli (2026-12-30, 0.9.0 sonrası). Adlar APK'daki sınıf adlarıdır; bazıları aynı özelliğin birden çok parçasıdır. Gruplama sınıf adına bakılarak yapıldı, her biri tek tek denenmedi.
+MacroDroid 6.3.6 envanterinde karşılığı işaretlenmemiş satırların gruplanmış hâli (2026-12-30, 0.10.0 sonrası). Adlar APK'daki sınıf adlarıdır; bazıları aynı özelliğin birden çok parçasıdır. Gruplama sınıf adına bakılarak yapıldı, her biri tek tek denenmedi.
 
 | Grup | Tetikleyici | Eylem | Kısıt | Toplam |
 |---|---|---|---|---|
-| Ek cihaz, başka uygulama veya sunucu isteyenler | 4 | 3 | 0 | 7 |
+| Ek cihaz, başka uygulama veya sunucu isteyenler | 3 | 2 | 0 | 5 |
 | Eklenmesi uygun olmayanlar | 2 | 5 | 2 | 9 |
 | Karşılığı zaten olanlar veya iç sınıflar | 3 | 11 | 0 | 14 |
-| **Toplam** | 9 | 19 | 2 | 30 |
+| **Toplam** | 8 | 18 | 2 | 28 |
 
 ## Ek cihaz, başka uygulama veya sunucu isteyenler
 
-Hepsi saatte çalışan ayrı bir uygulama ister. Telefonla resmî haberleşme yolu Google'ın `play-services-wearable` kütüphanesidir; iki uygulamanın kimliği ve imzası aynı olmalıdır. İndirme izni ve denemek için Wear OS saat gerekir (K-014).
+Saat uygulaması 0.10.0'da yazıldı; bu beşi ayrıca Google'ın kütüphanelerini ister: kadran bilgisi için `androidx.wear.watchface`, saat panosu için `androidx.wear.tiles`, uyku ve egzersiz için `androidx.health`. Düşme algılamanın hangi kütüphaneyle geldiği okunan belgelerde yazmıyor. İndirme izni ve denemek için Wear OS saat gerekir (K-014).
 
-- **Tetikleyici:** AndroidWear, WearOSComplicationClick, WearOsActivity, WearOsFallDetected
-- **Eylem:** AndroidWear, WearOsComplication, WearOsDashboard
+- **Tetikleyici:** WearOSComplicationClick, WearOsActivity, WearOsFallDetected
+- **Eylem:** WearOsComplication, WearOsDashboard
 
 ## Eklenmesi uygun olmayanlar
 

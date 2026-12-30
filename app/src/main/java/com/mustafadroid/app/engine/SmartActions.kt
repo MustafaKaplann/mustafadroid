@@ -26,6 +26,7 @@ import androidx.core.graphics.scale
 import androidx.core.net.toUri
 import com.mustafadroid.app.R
 import com.mustafadroid.app.core.*
+import com.mustafadroid.ortak.WatchLink
 import kotlinx.coroutines.*
 import kotlinx.serialization.json.*
 import java.io.ByteArrayOutputStream
@@ -72,6 +73,11 @@ class SmartActions(private val context: Context, private val device: DeviceActio
             "voice_search" -> device.open(listOf(RecognizerIntent.ACTION_WEB_SEARCH, Intent.ACTION_VOICE_COMMAND).map(::Intent).firstOrNull { it.resolveActivity(context.packageManager) != null } ?: error("telefonda sesli arama yok"))
             "javascript" -> result(Script.run(context, a["script"], a["input"], Engine.store.vars.value, number("seconds", 1L..60L)))
             "java" -> result(JavaRun.run(context, a["script"], a["input"], number("seconds", 1L..300L), a["thread"] == "main", fill, setVar))
+            "watch_do" -> {
+                val what = a["what"]
+                if (what in setOf("speak", "open") && a["text"].isBlank()) error(if (what == "open") "uygulamanın paket adı boş" else "okunacak metin boş")
+                WatchBridge.send(context, WatchLink.Message(what, a["text"].trim().take(4000), number("level", 1L..100L).toInt()))
+            }
             "routine" -> Routines.run(context, a["name"].trim().ifEmpty { error("rutinin adı boş") }, a["mode"])
 
             "qr_read" -> {

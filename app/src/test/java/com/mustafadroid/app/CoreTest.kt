@@ -1,6 +1,7 @@
 package com.mustafadroid.app
 
 import com.mustafadroid.app.core.*
+import com.mustafadroid.ortak.WatchLink
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import org.junit.Assert.*
@@ -198,6 +199,14 @@ class CoreTest {
         val h = run(item("foreach", "list" to "[1,2,3,4]", "item" to "x"), item("if", "left" to "{v=x}", "op" to "=", "right" to "2"), item("continue"), item("endif"),
             item("if", "left" to "{v=x}", "op" to "=", "right" to "4"), item("break"), item("endif"), item("toast", "text" to "{v=x}"), item("endloop"))
         assertEquals(listOf("1", "3"), h.done)
+    }
+    @Test fun watchMessagesSurviveTheTrip() {
+        val m = WatchLink.Message("speak", "Çay hazır \"şimdi\"\n🙂", 3, listOf("ışık", "müzik")); val out = java.io.ByteArrayOutputStream()
+        WatchLink.write(out, m); WatchLink.write(out, WatchLink.Message("ok"))
+        val input = out.toByteArray().inputStream(); assertEquals(m, WatchLink.read(input)); assertEquals("ok", WatchLink.read(input).what)
+        // Bozuk uzunluk bellek ayırtmamalı; yarım kalan ileti hata vermeli.
+        for (bad in listOf(byteArrayOf(127, 0, 0, 0), byteArrayOf(-1, 0, 0, 0), byteArrayOf(0, 0, 0, 9, 123), byteArrayOf())) assertTrue(runCatching { WatchLink.read(bad.inputStream()) }.isFailure)
+        assertTrue(runCatching { WatchLink.write(out, WatchLink.Message("x", "a".repeat(70_000))) }.isFailure)
     }
     @Test fun gotoAndLabels() {
         val h = run(item("label", "name" to "bas"), item("calc", "expr" to "{v=n}0/10+1", "var" to "n"), item("if", "left" to "{v=n}", "op" to "<", "right" to "3"), item("goto", "name" to "bas"), item("endif"), item("toast", "text" to "{v=n}"),

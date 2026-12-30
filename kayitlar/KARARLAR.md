@@ -66,3 +66,8 @@ Her karar: ne seçildi, neden, kim karar verdi. Değişen karar silinmez; yeni k
 - **Saat özellikleri (7):** Ayrı saat uygulaması, `play-services-wearable` ve saat kütüphanelerinin indirilmesi, denemek için Wear OS saat gerekir.
 - **Çevrimdışı yazı okuma (OCR):** Kütüphane indirilmesi gerekir. O zamana kadar yazı okuma internetten, kullanıcının anahtarıyla çalışır.
 - **Java:** Kütüphane indirmemek için yorumlayıcı kendimiz yazdık (Claude, K-011 kapsamında).
+
+## K-015 · Saat haberleşmesi (2026-12-30)
+- **Karar veren:** Claude, K-011 kapsamında.
+- **Karar:** Google'ın saat kütüphanesi yerine Android'in kendi Bluetooth bağlantısı kullanıldı; indirme gerekmedi. K-014'teki 7 özellikten ikisi böylece yapıldı, beşi hâlâ Mustafa'nın indirme iznini bekliyor.
+- **Kimlik:** Saat uygulaması telefondakiyle aynı kimliği ve imzayı taşır; ileride Google'ın haberleşme yolu eklenirse bu şart.

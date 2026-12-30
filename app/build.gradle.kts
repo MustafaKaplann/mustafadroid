@@ -11,9 +11,11 @@ android {
         applicationId = "com.mustafadroid.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 9
-        versionName = "0.9.0"
+        versionCode = 10
+        versionName = "0.10.0"
     }
+    // Telefon ve saat uygulamasının ortak dosyası.
+    sourceSets["main"].kotlin.directories.add("../ortak")
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

@@ -92,6 +92,7 @@ object Rules {
             "sms_data" -> t["port"].isBlank() || t["port"].trim() == d("sms_port")
             "email", "track" -> "${d("not_title")}\n${d("not_text")}\n${d("track_title")}\n${d("track_artist")}".contains(t["contains"].trim(), ignoreCase = true)
             "notification_button" -> t["text"] == d("text")
+            "watch_button" -> t["text"].isNotBlank() && t["text"].trim() == d("text").trim()
             "activity_opened" -> t["package"] == d("app_package") && d("class").contains(t["class"].trim(), ignoreCase = true)
             "photo" -> t["kind"] == d("kind") && (t["kind"] != "screenshot" || t["contains"].isBlank() || d("screen").contains(t["contains"], ignoreCase = true))
             "media_button" -> t["count"] == d("count")

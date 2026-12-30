@@ -4,4 +4,4 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
 rootProject.name = "mustafadroid"
-include(":app")
+include(":app", ":saat")

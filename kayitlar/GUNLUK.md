@@ -176,3 +176,12 @@ Hepsi `C:\Users\Mustafa\mustafadroid-tools` altında; bilgisayardaki mevcut Node
 - **Kontroller:** 77/77 test (7'si Java yorumlayıcısı için), lint hatası yok, her parçanın kod karşılığı tarandı.
 - **Yapılmadı:** 0.9.0 cihazda çalıştırılmadı.
 - SHA-256 `f6c1dc4b4e4b9f6a6174c8cb5a5a0d1d384d08c4a0f1145c3701e73c07c2d1db`. Drive'daki `mustafadroid.apk` bu sürümle değiştirildi.
+
+### Sürüm 0.10.0 (06:04'de tamamlandı)
+- **Sayılar:** 121 tetikleyici, 212 eylem, 91 kısıt; ayrıca Wear OS saat uygulaması (`mustafadroid-saat.apk`).
+- **Saat uygulaması:** Telefondaki "Saatteki düğme" makrolarını düğme olarak gösterir. Telefondan gelen işleri yapar: titreşim, saatimi bul, sesli okuma, ses, ekranı uyandırma, uygulama açma, kadrana dönme, parlaklık. Eşleşmiş Bluetooth ile konuşur; Google kütüphanesi kullanmaz, hiçbir şey indirilmedi (derleme `--offline` ile yapıldı).
+- **MacroDroid'den eksik:** Düğmelere simge seçme ve saatin uygulama listesindeki kutucuk yok. Saatin Wi-Fi'sini açma, MacroDroid'de de yalnız eski saatlerde çalıştığı için eklenmedi.
+- **Kalan 5:** Kadran bilgisi (yazma ve dokunma), saat panosu, adım/uyku/egzersiz olayları, düşme algılama. Okunan resmî belgelerde yalnız kütüphaneli yol anlatılıyor.
+- **Kontroller:** 78/78 test, iki uygulamada da lint hatası yok, her parçanın kod karşılığı tarandı.
+- **Yapılmadı:** Telefon ve saat uygulaması cihazda çalıştırılmadı; Bluetooth bağlantısı gerçek bir saatle denenmedi.
+- SHA-256 `2ea3401c96613b737b0f90666776917fee90add5bd39693da35c49459ed17d7e`. Drive'daki `mustafadroid.apk` bu sürümle değiştirildi.

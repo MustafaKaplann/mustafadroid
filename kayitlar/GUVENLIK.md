@@ -91,3 +91,10 @@ G-003 için SHA-256: `61c4a11e74ae8b812a066ab922297bcdf24d3cd44916dc87fc0d9791d0
 | G-048 | 2026-12-30 | Java kodu uygulamanın bütün izinleriyle çalışır | yüksek | Önlem: eylemde uyarı var; süre sınırlı; kodun içindeki sihirli metin doldurulmaz, dış metin yalnız `girdi` olarak gelir; dosyadan yüklenen makro kapalı eklenir. Kötü niyetli kod yine SMS okuyabilir, dosya silebilir; yalnız güvenilen kod yapıştırılmalı |
 | G-049 | 2026-12-30 | Asistan komutu ekranı dışarıya açık | orta | Önlem: yalnız kullanan makro varken etkin. O sırada telefondaki başka bir uygulama da aynı isteği gönderebilir; önemli işler bağlanmamalı |
 | G-050 | 2026-12-30 | Samsung rutin izinleri eklendi | düşük | Yalnız rutin listesini okumak ve elle başlatılan rutini çalıştırmak için kullanılır |
+
+### 0.10.0 ile eklenenler
+
+| No | Tarih | Konu | Önem | Durum |
+|---|---|---|---|---|
+| G-051 | 2026-12-30 | Telefon ve saat Bluetooth'tan istek kabul ediyor | orta | Önlem: yalnız eşleşmiş ve kendini saat (telefonda) ya da telefon (saatte) olarak tanıtan cihaz; bağlantı şifreli; ileti en çok 64 KB; 10 saniye sınırı. Telefon yalnız makroda adı geçen düğmeyi kabul eder ve yalnız böyle bir makro varken dinler. Eşleşmiş saatteki başka bir uygulama da düğmeye basabilir |
+| G-052 | 2026-12-30 | Saat uygulaması ek izin istiyor | düşük | Üste çizme ve ayar yazma izni yalnız uygulama açma ve parlaklık için; verilmezse diğer işler çalışır |

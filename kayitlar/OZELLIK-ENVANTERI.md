@@ -10,7 +10,7 @@ APK içindeki sınıf adlarından çıkarıldı (2026-12-22). Yalnızca isim lis
 - [x] ActivityRecognitionTrigger
 - [x] AirplaneModeTrigger
 - [x] AndroidAutoTrigger
-- [ ] AndroidWearTrigger
+- [x] AndroidWearTrigger
 - [x] AppActivityLaunchedTrigger
 - [x] AppEnabledTrigger
 - [x] ApplicationInstalledRemovedTrigger
@@ -172,7 +172,7 @@ APK içindeki sınıf adlarından çıkarıldı (2026-12-22). Yalnızca isim lis
 - [x] AllowLEDNotificationLightAction
 - [x] AmbientDisplayAction
 - [x] AndroidShortcutsAction
-- [ ] AndroidWearAction
+- [x] AndroidWearAction
 - [x] AnimationOverlayAction
 - [x] AnswerCallAction
 - [x] ArrayManipulationAction
