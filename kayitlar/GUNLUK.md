@@ -101,3 +101,7 @@ Hepsi `C:\Users\Mustafa\mustafadroid-tools` altında; bilgisayardaki mevcut Node
 - **Kontroller:** 38/38 test, lint hatası yok (9 uyarı). Her eylemin, tetikleyici olayının ve kısıt durumunun kod karşılığı taramayla doğrulandı. Gün doğumu hesabı İstanbul için 5 dakika payla sınandı.
 - **Yapılmadı:** 0.3.0 cihazda çalıştırılmadı.
 - SHA-256 `1a6fe3b34e2b0663e691f516eccab75b84a9b1e784639460d47384087a3e0828`. Drive'daki `mustafadroid.apk` bu sürümle değiştirildi.
+
+### 0.3.0 cihaz denemesi (03:20'de bildirildi)
+- Mustafa 0.3.0'ı kurup denedi: çalışıyor, sorun yok. Hangi parçaları denediğini tek tek belirtmedi.
+- Kalan 326 envanter satırı gruplandı: `KALANLAR.md`.

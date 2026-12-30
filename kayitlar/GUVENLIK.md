@@ -31,4 +31,4 @@ G-003 için SHA-256: `61c4a11e74ae8b812a066ab922297bcdf24d3cd44916dc87fc0d9791d0
 | G-018 | 2026-12-30 | Gelen SMS (doğrulama kodları dahil) makroya veri olur | yüksek | Açık: yalnız kullanıcının makrosu kullanır; başkasından gelen makro açılmadan önce okunmalı (G-013) |
 | G-019 | 2026-12-30 | "Başka uygulamadan yayın", NFC ve metin paylaşma girişleri dışarıya açık | orta | Önlem: NFC ve paylaşma ekranı yalnız kullanan makro varken etkin; yayından veri alınmıyor. Kalan risk: yayın adını bilen uygulama makroyu başlatabilir |
 | G-020 | 2026-12-30 | Dosya eylemi klasör dışına yazabilir | orta | Önlem: ad temizleniyor, yalnız İndirilenler/mustafadroid ve yalnız kendi dosyaları (cihazda denenmedi) |
-| G-021 | 2026-12-30 | Yeni izinler Play Protect'in kurulumu engelleme olasılığını artırır (G-009) | orta | Açık: engellenirse telefondaki sürüm bozulmaz; Play Protect kapatılmayacak |
+| G-021 | 2026-12-30 | Yeni izinler Play Protect'in kurulumu engelleme olasılığını artırır (G-009) | orta | 0.3.0 kuruldu, Mustafa sorun bildirmedi. Sonraki sürümlerde engellenirse telefondaki sürüm bozulmaz; Play Protect kapatılmayacak |
