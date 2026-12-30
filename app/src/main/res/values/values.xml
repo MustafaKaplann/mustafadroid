@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">mustafadroid</string>
+    <string name="ui_service_description">Makrolarının ekrana dokunması, ekrandaki yazıyı okuması ve ses tuşuyla başlaması için. Ekran yalnız bunları kullanan makrolar için okunur, okunan metin cihazdan kendiliğinden gönderilmez.</string>
     <color name="icon_background">#1F2A44</color>
     <style name="Theme.App" parent="android:Theme.Material.NoActionBar" />
     <style name="Theme.Prompt" parent="android:Theme.Material.Light.NoActionBar">

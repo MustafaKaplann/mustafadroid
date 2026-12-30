@@ -1,7 +1,10 @@
 package com.mustafadroid.app.core
 
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.time.format.ResolverStyle
 import java.time.temporal.ChronoUnit
 
 private val timeRegex = Regex("""(\d{1,2}):(\d{2})""")
@@ -10,6 +13,8 @@ fun parseTime(s: String): LocalTime? {
     val (h, m) = timeRegex.matchEntire(s.trim())?.destructured ?: return null
     return if (h.toInt() < 24 && m.toInt() < 60) LocalTime.of(h.toInt(), m.toInt()) else null
 }
+
+fun parseDate(s: String): LocalDate? = runCatching { LocalDate.parse(s.trim(), DateTimeFormatter.ofPattern("d.M.uuuu").withResolverStyle(ResolverStyle.STRICT)) }.getOrNull()
 
 /** [fact], cihazın o anki durumunu ada göre verir (ör. "wifi" → "on"); bilinmiyorsa null. Yalnız gerekince sorulur. */
 class DeviceState(
@@ -26,7 +31,22 @@ object Rules {
     fun dueAt(trigger: Item, at: LocalDateTime): Boolean = when (trigger.type) {
         "time" -> parseTime(trigger["time"]) == at.toLocalTime().truncatedTo(ChronoUnit.MINUTES) && dayMatches(trigger["days"], at)
         "interval" -> trigger["minutes"].toIntOrNull()?.takeIf { it > 0 }?.let { (at.hour * 60 + at.minute) % it == 0 } ?: false
+        "monthly", "date", "sun" -> (-1L..1L).any { moment(trigger, at.toLocalDate().plusDays(it)) == at.truncatedTo(ChronoUnit.MINUTES) }
         else -> false
+    }
+
+    /** Günde en çok bir kez çalışan tetikleyicinin o günkü anı. */
+    private fun moment(t: Item, day: LocalDate): LocalDateTime? = when (t.type) {
+        "monthly" -> parseTime(t["time"])?.let { time ->
+            // 31 seçilmişse kısa aylarda son gün çalışır.
+            t["day"].toIntOrNull()?.takeIf { day.dayOfMonth == minOf(it, day.lengthOfMonth()) }?.let { day.atTime(time) }
+        }
+        "date" -> parseTime(t["time"])?.let { time -> parseDate(t["date"])?.takeIf { it == day }?.atTime(time) }
+        "sun" -> Place.parse(t["place"])?.let { place ->
+            val offset = (t["minutes"].toLongOrNull() ?: 0) * if (t["side"] == "before") -1 else 1
+            Sun.time(day, place, rising = t["event"] != "set")?.plusMinutes(offset)?.truncatedTo(ChronoUnit.MINUTES)
+        }
+        else -> null
     }
 
     /** [now] anından sonraki ilk çalışma zamanı. */
@@ -40,6 +60,8 @@ object Rules {
                 val midnight = now.toLocalDate().atStartOfDay()
                 if (minute >= 1440) midnight.plusDays(1) else midnight.plusMinutes(minute.toLong())
             }
+            "monthly", "sun" -> (-1L..62L).firstNotNullOfOrNull { d -> moment(t, now.toLocalDate().plusDays(d))?.takeIf { it > now } }
+            "date" -> parseDate(t["date"])?.let { moment(t, it) }?.takeIf { it > now }
             else -> null
         }
     }.minOrNull()
@@ -48,15 +70,28 @@ object Rules {
         if (!t.enabled || t.type != e.type) return false
         fun d(k: String) = e.data[k].orEmpty()
         return when (t.type) {
-            "battery" -> {
+            "battery", "battery_temp", "light" -> {
                 val limit = t["level"].toIntOrNull() ?: return false
                 val prev = d("previous").toIntOrNull() ?: return false
                 val level = d("level").toIntOrNull() ?: return false
                 if (t["op"] == "below") prev >= limit && level < limit else prev <= limit && level > limit
             }
-            "boot", "shake", "tile" -> true
-            "power", "screen", "headset", "wifi", "internet", "airplane", "battery_saver", "gps", "dark", "orientation",
+            "boot", "shake", "tile", "widget" -> true
+            "power", "screen", "headset", "internet", "usb", "dream", "hotspot", "vpn", "nfc", "airplane", "battery_saver", "gps", "dark", "orientation",
             "ringer", "dnd", "music", "flip", "proximity", "package", "call" -> t["state"] == d("state")
+            // Ağ adı verilmediyse bir Wi-Fi'den diğerine geçiş "koptu / bağlandı" sayılmaz.
+            "wifi" -> t["state"] == d("state") && if (t["ssid"].isBlank()) d("switch") != "yes" else t["ssid"].trim().equals(d("ssid"), ignoreCase = true)
+            "location" -> t["state"] == d("state") && t["place"] == d("place") && t["radius"] == d("radius")
+            "sms" -> sameSender(t["from"], d("sms_from")) && d("sms_text").contains(t["contains"], ignoreCase = true)
+            "intent" -> t["action"].trim() == d("intent_action")
+            "nfc_tag" -> t["tag"].isBlank() || t["tag"].trim().equals(d("tag"), ignoreCase = true)
+            "volume_key" -> t["key"] == d("key")
+            "power_toggle" -> t["count"].trim() == d("count")
+            "screen_text", "floating" -> t["text"] == d("text")
+            "share_text" -> d("shared_text").contains(t["contains"], ignoreCase = true)
+            "macro_finished" -> t["macro"] == d("macro_id")
+            "macro_state" -> t["macro"] == d("macro_id") && t["state"] == d("state")
+            "notification_removed" -> t["package"].isBlank() || t["package"] == d("app_package")
             "bluetooth" -> t["state"] == d("state") && d("bt_name").contains(t["name"].trim(), ignoreCase = true)
             "variable" -> t["name"].trim() == d("var_name")
             "app_opened", "app_closed" -> t["package"] == d("app_package")
@@ -68,10 +103,10 @@ object Rules {
 
     fun allows(m: Macro, s: DeviceState): Boolean {
         val active = m.constraints.filter { it.enabled }
-        return if (m.anyConstraint && active.isNotEmpty()) active.any { allows(it, s) } else active.all { allows(it, s) }
+        return if (m.anyConstraint && active.isNotEmpty()) active.any { allows(it, s, m.id) } else active.all { allows(it, s, m.id) }
     }
 
-    fun allows(c: Item, s: DeviceState): Boolean {
+    fun allows(c: Item, s: DeviceState, macroId: String = ""): Boolean {
         if (!c.enabled) return true
         return when (c.type) {
             "time_range" -> {
@@ -93,10 +128,50 @@ object Rules {
             "month" -> c["month"].toIntOrNull() == s.now.monthValue
             "variable" -> Runner.compare(s.vars[c["name"].trim()].orEmpty(), c["op"], c["value"])
             "foreground_app" -> s.fact("foreground_app")?.let { (it == c["package"]) == (c["state"] != "off") } ?: false
-            "wifi", "internet", "airplane", "gps", "headphones", "battery_saver", "locked", "dark", "orientation", "ringer", "dnd", "music", "in_call" ->
+            "wifi" -> if (c["ssid"].isBlank()) s.fact("wifi") == c["state"] else {
+                val on = s.fact("wifi") == "on"
+                val name = if (on) s.fact("ssid") else null
+                val here = name.equals(c["ssid"].trim(), ignoreCase = true)
+                if (c["state"] == "off") !on || (name != null && !here) else here
+            }
+            "bluetooth_device" -> s.fact("bluetooth_device:${c["name"].trim()}") == c["state"]
+            "sun" -> Place.parse(c["place"])?.let { Sun.isDay(s.now, it) }?.let { it == (c["state"] != "night") } ?: false
+            "location" -> {
+                val here = s.fact("location")?.let(Place::parse) ?: return false
+                val target = Place.parse(c["place"]) ?: return false
+                val radius = c["radius"].toDoubleOrNull() ?: return false
+                (here.distanceTo(target) <= radius) == (c["state"] != "off")
+            }
+            "battery_temp" -> level(c, s.fact("battery_temp"))
+            "volume" -> level(c, s.fact("volume:${c["stream"]}"))
+            "uptime" -> level(c, s.fact("uptime"))
+            "cooldown" -> {
+                val limit = c["minutes"].toLongOrNull() ?: return false
+                s.fact("since_run:$macroId")?.toLongOrNull()?.let { it >= limit } ?: true // Hiç çalışmadıysa engel yok
+            }
+            "macro_enabled", "macro_running" -> s.fact("${c.type}:${c["macro"]}") == c["state"]
+            "screen_text" -> s.fact("screen_text")?.let { it.contains(c["text"], ignoreCase = true) == (c["state"] != "off") } ?: false
+            // Her satır bir bildirim: paket, sekme, metin.
+            "notification_present" -> s.fact("notifications")?.lines()?.any {
+                (c["package"].isBlank() || it.substringBefore('\t') == c["package"]) && it.substringAfter('\t').contains(c["contains"], ignoreCase = true)
+            }?.let { it == (c["state"] != "off") } ?: false
+            "mobile", "vpn", "nfc", "keyboard", "auto_rotate", "sync",
+            "internet", "airplane", "gps", "headphones", "battery_saver", "locked", "dark", "orientation", "ringer", "dnd", "music", "in_call" ->
                 s.fact(c.type) == c["state"]
             else -> false // Bilinmeyen kısıt makroyu serbest bırakmamalı
         }
+    }
+
+    private fun level(c: Item, value: String?): Boolean {
+        val v = value?.toLongOrNull() ?: return false
+        val limit = c["level"].toLongOrNull() ?: return false
+        return if (c["op"] == "below") v < limit else v > limit
+    }
+
+    /** Numaralar son 10 hanesiyle karşılaştırılır: 0555..., +90555... aynı kişidir. Harfli gönderen adında arama yapılır. */
+    fun sameSender(filter: String, from: String): Boolean {
+        val f = filter.filter { it.isDigit() }
+        return if (f.length >= 7 && filter.none { it.isLetter() }) from.filter { it.isDigit() }.endsWith(f.takeLast(10)) else from.contains(filter.trim(), ignoreCase = true)
     }
 
     private fun dayMatches(days: String, at: LocalDateTime) = ('0' + at.dayOfWeek.value) in days
@@ -108,13 +183,16 @@ object PhoneNumber {
     fun clean(number: String): String? = number.trim().takeIf { allowed.matches(it) }?.filter { it.isDigit() || it == '+' }
 }
 
-/** Kısa sürede çok kez başlayan makroyu yakalar; birbirini tetikleyen makrolar telefonu kilitlemesin. */
-class LoopGuard(private val limit: Int = 20, private val windowMs: Long = 10_000) {
+/**
+ * Kısa sürede çok kez başlayan makroyu yakalar; birbirini tetikleyen makrolar telefonu kilitlemesin.
+ * [resetOnBlock] kapalıysa sınır, eski kayıtlar süresini doldurana kadar engellemeyi sürdürür.
+ */
+class LoopGuard(private val limit: Int = 20, private val windowMs: Long = 10_000, private val resetOnBlock: Boolean = true) {
     private val starts = HashMap<String, ArrayDeque<Long>>()
     @Synchronized fun allow(id: String, now: Long): Boolean {
         val q = starts.getOrPut(id) { ArrayDeque() }
         while (q.isNotEmpty() && now - q.first() > windowMs) q.removeFirst()
-        if (q.size >= limit) { q.clear(); return false }
+        if (q.size >= limit) { if (resetOnBlock) q.clear(); return false }
         q.addLast(now)
         return true
     }

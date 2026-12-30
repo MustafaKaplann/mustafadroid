@@ -21,6 +21,7 @@ class MotionWatcher(context: Context, private val emit: (String, String) -> Unit
         active = types
         if ("shake" in types || "flip" in types) listen(Sensor.TYPE_ACCELEROMETER)
         if ("proximity" in types) listen(Sensor.TYPE_PROXIMITY)
+        if ("light" in types) listen(Sensor.TYPE_LIGHT)
     }
 
     private fun listen(type: Int) {
@@ -34,6 +35,7 @@ class MotionWatcher(context: Context, private val emit: (String, String) -> Unit
             emit("proximity", if (e.values[0] < minOf(e.sensor.maximumRange, 5f)) "near" else "far")
             return
         }
+        if (e.sensor.type == Sensor.TYPE_LIGHT) { emit("light", e.values[0].toLong().toString()); return }
         val (x, y, z) = e.values
         if ("flip" in active) {
             // Aradaki eğik konumlar olay üretmez.

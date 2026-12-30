@@ -61,13 +61,14 @@ fun resumeCount(): Int {
 fun rememberAccessRequest(onResult: () -> Unit): (Access) -> Unit {
     val c = LocalContext.current
     var asked by remember { mutableStateOf<Access?>(null) }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+        val ok = result.values.any { it }
         onResult()
         asked?.takeUnless { ok }?.let { c.open(Accesses.settings(c, it)) }
     }
     return { a ->
-        val permission = Accesses.runtime(a)
-        if (permission == null) c.open(Accesses.settings(c, a)) else { asked = a; launcher.launch(permission) }
+        val permissions = Accesses.runtime(c, a)
+        if (permissions.isEmpty()) c.open(Accesses.settings(c, a)) else { asked = a; launcher.launch(permissions.toTypedArray()) }
     }
 }
 

@@ -45,6 +45,14 @@ class Store(private val context: Context) {
         write("macros", macroSer, _macros.value)
     }
 
+    /** Makro kimliği → son çalışma anı (epoch ms). */
+    private var runs = read("runs", varSer, emptyMap())
+    @Synchronized fun lastRun(id: String): Long? = runs[id]?.toLongOrNull()
+    @Synchronized fun setLastRun(id: String, at: Long) {
+        runs = runs + (id to "$at")
+        write("runs", varSer, runs)
+    }
+
     @Synchronized fun setPaused(paused: Boolean) {
         File(context.filesDir, "paused").let { if (paused) it.createNewFile() else it.delete() }
         _paused.value = paused
@@ -57,6 +65,8 @@ class Store(private val context: Context) {
 
     @Synchronized fun delete(id: String) {
         _macros.value = _macros.value.filterNot { it.id == id }
+        runs = runs - id
+        write("runs", varSer, runs)
         write("macros", macroSer, _macros.value)
     }
 

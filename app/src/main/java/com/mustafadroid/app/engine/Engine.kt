@@ -6,7 +6,6 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.media.AudioManager
 import android.os.BatteryManager
 import android.os.Build
 import android.os.PowerManager
@@ -44,11 +43,17 @@ object Engine {
         store = Store(context)
         actions = DeviceActions(context)
         facts = DeviceFacts(context)
+        overlays = Overlays(context)
         scope.launch { store.macros.combine(store.paused) { _, _ -> active() }.distinctUntilChanged().collect { refresh() } }
     }
 
     /** Kendiliğinden çalışabilecek makrolar. */
     fun active(): List<Macro> = if (store.paused.value) emptyList() else store.macros.value.filter { it.enabled }
+
+    lateinit var overlays: Overlays private set
+
+    /** Etkin makrolardaki bu türden açık tetikleyiciler. */
+    fun items(type: String): List<Item> = active().flatMap { m -> m.triggers.filter { it.enabled && it.type == type } }
 
     /** Etkin makrolarda bu tetikleyicilerden biri var mı? */
     fun uses(vararg types: String) = active().any { m -> m.triggers.any { it.enabled && it.type in types } }
@@ -59,6 +64,8 @@ object Engine {
         // Etkin makro kalmayınca servis kendini kapatır; buradan durdurmak başlatmayla yarışıp çökmeye yol açabilir.
         if (active.isNotEmpty()) runCatching { context.startForegroundService(Intent(context, EngineService::class.java)) }.onFailure { store.addLog("Servis başlatılamadı: ${it.message}") }
         scheduleNext(active)
+        overlays.setButtons(items("floating").map { it["text"] }.filter { it.isNotBlank() }.toSet())
+        Entrances.update(context)
     }
 
     private fun scheduleNext(active: List<Macro>) {
@@ -85,8 +92,14 @@ object Engine {
     }
 
     fun setEnabled(id: String, enabled: Boolean) {
-        store.setEnabled(id, enabled)
+        change(id, enabled)
         if (!enabled) running[id]?.cancel()
+    }
+
+    private fun change(id: String, enabled: Boolean) {
+        val before = store.macros.value.firstOrNull { it.id == id }?.enabled ?: return
+        store.setEnabled(id, enabled)
+        if (before != enabled) fire(Event("macro_state", mapOf("macro_id" to id, "state" to if (enabled) "on" else "off")))
     }
 
     fun delete(id: String) {
@@ -101,14 +114,13 @@ object Engine {
     }
 
     /** Kullanıcının veya başka makronun açık isteği: tetikleyici, kısıt ve açık/kapalı durumuna bakılmaz. */
-    fun runNow(id: String, event: Event) {
-        start(store.macros.value.firstOrNull { it.id == id } ?: run { store.addLog("Çalıştırılacak makro bulunamadı"); return }, event)
-    }
+    fun runNow(id: String, event: Event): Job? =
+        start(store.macros.value.firstOrNull { it.id == id } ?: run { store.addLog("Çalıştırılacak makro bulunamadı"); return null }, event)
 
     /** Bir makro kendini kapatırsa kalan eylemleri yine de tamamlanır. */
     fun changeState(id: String, state: String) {
         val m = store.macros.value.firstOrNull { it.id == id } ?: error("makro bulunamadı")
-        store.setEnabled(id, when (state) { "on" -> true; "off" -> false; else -> !m.enabled })
+        change(id, when (state) { "on" -> true; "off" -> false; else -> !m.enabled })
     }
 
     fun appName(pkg: String): String = runCatching {
@@ -116,13 +128,13 @@ object Engine {
     }.getOrDefault(pkg)
 
     /** Tetikleyici ve kısıtlara bakmadan dener. */
-    fun test(macro: Macro) = start(macro, Event("test"))
+    fun test(macro: Macro) { start(macro, Event("test")) }
 
-    private fun start(macro: Macro, event: Event) {
+    private fun start(macro: Macro, event: Event): Job? {
         if (!guard.allow(macro.id, SystemClock.elapsedRealtime())) {
             setEnabled(macro.id, false)
             store.addLog("${macro.name}: çok sık çalıştığı için kapatıldı. Birbirini tetikleyen makrolar olabilir")
-            return
+            return null
         }
         val job = scope.launch(start = CoroutineStart.LAZY) {
             val lock = context.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "mustafadroid:macro")
@@ -143,10 +155,25 @@ object Engine {
         if (running.putIfAbsent(macro.id, job) != null) {
             job.cancel()
             store.addLog("${macro.name}: zaten çalışıyor, atlandı")
-            return
+            return null
         }
-        job.invokeOnCompletion { running.remove(macro.id, job) }
+        if (store.macros.value.any { it.id == macro.id }) store.setLastRun(macro.id, System.currentTimeMillis())
+        job.invokeOnCompletion { cause ->
+            running.remove(macro.id, job)
+            if (cause == null) fire(Event("macro_finished", mapOf("macro_id" to macro.id)))
+        }
         job.start()
+        return job
+    }
+
+    private fun fact(name: String): String? {
+        val id = name.substringAfter(':')
+        return when (name.substringBefore(':')) {
+            "macro_enabled" -> store.macros.value.firstOrNull { it.id == id }?.let { if (it.enabled) "on" else "off" }
+            "macro_running" -> if (running.containsKey(id)) "on" else "off"
+            "since_run" -> store.lastRun(id)?.let { ((System.currentTimeMillis() - it).coerceAtLeast(0) / 60_000).toString() }
+            else -> facts.read(name)
+        }
     }
 
     private class MacroHost(val name: String, val event: Event) : Host {
@@ -155,7 +182,6 @@ object Engine {
             val s = deviceState()
             fun time(pattern: String) = s.now.format(DateTimeFormatter.ofPattern(pattern, Locale.forLanguageTag("tr")))
             fun yesNo(b: Boolean) = if (b) "evet" else "hayır"
-            val audio = context.getSystemService(AudioManager::class.java)
             return mapOf(
                 "battery" to s.battery.toString(), "charging" to yesNo(s.charging),
                 "time" to time("HH:mm"), "date" to time("dd.MM.yyyy"), "weekday" to time("EEEE"),
@@ -164,7 +190,7 @@ object Engine {
                 "macro_name" to name, "device" to Build.MODEL,
                 "storage_free" to "%.1f".format(Locale.ROOT, StatFs(context.filesDir.path).availableBytes / 1e9),
                 "ringer" to when (facts.read("ringer")) { "silent" -> "sessiz"; "vibrate" -> "titreşim"; else -> "sesli" },
-                "volume" to (audio.getStreamVolume(AudioManager.STREAM_MUSIC) * 100 / audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)).toString(),
+                "volume" to facts.volume("music").toString(), "ssid" to facts.read("ssid").orEmpty(), "battery_temp" to facts.read("battery_temp").orEmpty(),
                 "wifi" to yesNo(facts.read("wifi") == "on"),
             )
         }
@@ -186,7 +212,7 @@ object Engine {
             charging = (b?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0,
             screenOn = context.getSystemService(PowerManager::class.java).isInteractive,
             vars = store.vars.value,
-            fact = facts::read,
+            fact = ::fact,
         )
     }
 

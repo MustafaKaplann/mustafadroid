@@ -23,6 +23,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mustafadroid.app.core.*
 import com.mustafadroid.app.engine.Accesses
 import com.mustafadroid.app.engine.Engine
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import java.util.UUID
 
@@ -220,6 +221,7 @@ private fun FieldInput(f: Field, value: String, apps: Map<String, String>, macro
             }
         }
         FieldKind.APP -> PickInput(f, value, "Uygulama seç", apps.toList().sortedBy { it.second.lowercase() }, onChange)
+        FieldKind.PLACE -> PlaceInput(f, value, onChange)
         FieldKind.MACRO -> PickInput(f, value, "Makro seç", macros.map { it.id to it.name }, onChange)
         else -> Column {
             OutlinedTextField(value, onChange, Modifier.fillMaxWidth(), label = { Text(f.label) }, singleLine = f.kind != FieldKind.TEXT || f.isName,
@@ -227,6 +229,25 @@ private fun FieldInput(f: Field, value: String, apps: Map<String, String>, macro
             if (magic && f.kind != FieldKind.TIME) MagicPicker { onChange(value + it) }
             if (f.isName) VariablePicker(onChange)
         }
+    }
+}
+
+@Composable
+private fun PlaceInput(f: Field, value: String, onChange: (String) -> Unit) {
+    val c = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var status by remember { mutableStateOf("") }
+    val request = rememberAccessRequest { status = "" }
+    Column {
+        OutlinedTextField(value, onChange, Modifier.fillMaxWidth(), label = { Text(f.label) }, singleLine = true)
+        TextButton(onClick = {
+            if (!Accesses.foregroundLocation(c)) { request(Access.LOCATION); status = "İzin verdikten sonra yeniden dokun." }
+            else scope.launch {
+                status = "Konum alınıyor…"
+                status = runCatching { onChange(Engine.facts.places.current().toString()) }.fold({ "" }, { it.message.orEmpty() })
+            }
+        }) { Text("Şu an bulunduğum yeri kullan") }
+        if (status.isNotEmpty()) Text(status, style = MaterialTheme.typography.bodySmall)
     }
 }
 

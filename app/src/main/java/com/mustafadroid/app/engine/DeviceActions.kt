@@ -1,11 +1,13 @@
 package com.mustafadroid.app.engine
 
 import android.annotation.SuppressLint
+import android.app.ActivityManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.bluetooth.BluetoothManager
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.hardware.camera2.CameraCharacteristics
@@ -17,12 +19,15 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.provider.AlarmClock
 import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import android.telecom.TelecomManager
+import android.telephony.SmsManager
 import android.view.KeyEvent
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
@@ -32,6 +37,7 @@ import com.mustafadroid.app.R
 import com.mustafadroid.app.core.Access
 import com.mustafadroid.app.core.Event
 import com.mustafadroid.app.core.Item
+import com.mustafadroid.app.core.LoopGuard
 import com.mustafadroid.app.core.PhoneNumber
 import com.mustafadroid.app.core.UrlPolicy
 import com.mustafadroid.app.core.parseTime
@@ -51,7 +57,32 @@ class DeviceActions(private val context: Context) {
 
     suspend fun perform(a: Item, event: Event, setVar: (String, String) -> Unit) {
         when (a.type) {
-            "notify" -> notify(a["title"], a["text"])
+            "notify" -> notify(a["title"], a["text"], a["button"], a["macro"])
+            "overlay_text" -> { need(Access.OVERLAY); Engine.overlays.showText(a["text"], a.number("seconds", 0L..86_400L), a["side"]) }
+            "overlay_hide" -> Engine.overlays.hideText()
+
+            "sync" -> ContentResolver.setMasterSyncAutomatically(a["state"] == "on")
+            "get_location" -> setVar(a["var"].trim(), Engine.facts.places.current().toString())
+            "nav" -> screen().press(a["key"])
+            "click_text" -> screen().clickText(a["text"])
+            "tap" -> screen().tap(a.number("x", 0L..100L), a.number("y", 0L..100L), a["long"] == "yes")
+            "swipe" -> screen().swipe(a["dir"])
+            "type_text" -> screen().typeText(a["text"])
+            "read_screen" -> setVar(a["var"].trim(), screen().readScreen())
+            "wait_text" -> {
+                val s = screen()
+                val found = withTimeoutOrNull(a.number("seconds", 1L..600L) * 1000) { while (!s.readScreen().contains(a["text"], ignoreCase = true)) delay(500); true } ?: false
+                if (a["var"].isNotBlank()) setVar(a["var"].trim(), if (found) "evet" else "hayır") else if (!found) error("yazı belirmedi: ${a["text"]}")
+            }
+
+            "call_answer" -> answer(true)
+            "call_end" -> answer(false)
+            "send_sms" -> sendSms(a["number"], a["text"])
+            "close_app" -> context.getSystemService(ActivityManager::class.java).killBackgroundProcesses(a["package"])
+            "send_intent" -> sendIntent(a)
+            "file_write" -> files.write(a["name"], a["text"], append = a["mode"] != "replace")
+            "file_read" -> setVar(a["var"].trim(), files.read(a["name"]))
+            "file_delete" -> files.delete(a["name"])
             "toast" -> withContext(Dispatchers.Main) { Toast.makeText(context, a["text"], Toast.LENGTH_LONG).show() }
             "message" -> prompt("message", a["title"], a["text"])
             "ask" -> setVar(a["var"].trim(), prompt("ask", "", a["text"]))
@@ -146,10 +177,45 @@ class DeviceActions(private val context: Context) {
             "dismiss" -> watcher().dismiss(notificationKey(event))
             "clear_notifications" -> watcher().clear(a["package"])
 
-            "macro_run" -> Engine.runNow(a["macro"], Event("macro"))
+            "macro_run" -> { val job = Engine.runNow(a["macro"], Event("macro")); if (a["wait"] == "yes") job?.join() }
             "macro_state" -> Engine.changeState(a["macro"], a["state"])
             else -> error("bilinmeyen eylem")
         }
+    }
+
+    private val files = Files(context)
+    /** SMS ücretli olabilir: bütün makrolar toplam dakikada 5. */
+    private val smsGuard = LoopGuard(limit = 5, windowMs = 60_000, resetOnBlock = false)
+
+    private fun screen(): UiService { need(Access.ACCESSIBILITY); return UiService.live ?: error("erişilebilirlik servisi henüz bağlanmadı") }
+
+    @SuppressLint("MissingPermission") // need() denetliyor.
+    @Suppress("DEPRECATION") // Yerine gelen yol yalnız varsayılan telefon uygulamasına açık.
+    private fun answer(accept: Boolean) {
+        need(Access.ANSWER)
+        val telecom = context.getSystemService(TelecomManager::class.java)
+        if (accept) telecom.acceptRingingCall()
+        else if (Build.VERSION.SDK_INT < 28) error("Android 9 gerekiyor")
+        else if (!telecom.endCall()) error("kapatılacak arama yok")
+    }
+
+    @SuppressLint("MissingPermission")
+    @Suppress("DEPRECATION")
+    private fun sendSms(number: String, text: String) {
+        need(Access.SMS_SEND)
+        val to = PhoneNumber.clean(number) ?: error("telefon numarası geçersiz")
+        if (text.isEmpty()) error("mesaj boş")
+        if (!smsGuard.allow("sms", SystemClock.elapsedRealtime())) error("dakikada en çok 5 SMS gönderilebilir, gönderilmedi")
+        val sms = if (Build.VERSION.SDK_INT >= 31) context.getSystemService(SmsManager::class.java) else SmsManager.getDefault()
+        sms.sendMultipartTextMessage(to, null, sms.divideMessage(text), null, null)
+    }
+
+    private fun sendIntent(a: Item) {
+        val i = Intent(a["action"].trim())
+        if (a["package"].isNotBlank()) i.setPackage(a["package"].trim())
+        if (a["data"].isNotBlank()) i.data = a["data"].trim().toUri()
+        a["extras"].lines().filter { '=' in it }.forEach { i.putExtra(it.substringBefore('=').trim(), it.substringAfter('=')) }
+        if (a["mode"] == "activity") open(i) else context.sendBroadcast(i)
     }
 
     private fun watcher(): NotificationWatcher { need(Access.NOTIFICATION_LISTENER); return NotificationWatcher.live ?: error("bildirim servisi henüz bağlanmadı") }
@@ -205,13 +271,14 @@ class DeviceActions(private val context: Context) {
         return s
     }
 
-    private fun notify(title: String, text: String) {
+    private fun notify(title: String, text: String, button: String, macro: String) {
         val nm = NotificationManagerCompat.from(context)
         if (!nm.areNotificationsEnabled()) error("bildirim izni kapalı")
         context.getSystemService(NotificationManager::class.java)
             .createNotificationChannel(NotificationChannel("macros", "Makro bildirimleri", NotificationManager.IMPORTANCE_DEFAULT))
         val n = NotificationCompat.Builder(context, "macros").setSmallIcon(R.drawable.ic_stat).setContentTitle(title).setContentText(text)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(text)).setAutoCancel(true).build()
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text)).setAutoCancel(true)
+            .apply { if (button.isNotBlank() && macro.isNotBlank()) addAction(0, button, RunReceiver.pending(context, RunReceiver.MACRO, macro)) }.build()
         try { nm.notify(nextNotification.incrementAndGet(), n) } catch (_: SecurityException) { error("bildirim izni kapalı") }
     }
 

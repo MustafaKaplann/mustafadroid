@@ -3,6 +3,7 @@ package com.mustafadroid.app.engine
 import android.Manifest
 import android.app.AppOpsManager
 import android.app.NotificationManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -24,6 +25,11 @@ object Accesses {
         Access.BLUETOOTH -> "Yakındaki cihazlar (Bluetooth)"
         Access.PHONE_STATE -> "Telefon durumu"
         Access.CALL -> "Arama yapma"
+        Access.ANSWER -> "Aramayı açma ve kapatma"
+        Access.LOCATION -> "Konum (her zaman)"
+        Access.SMS_RECEIVE -> "SMS alma"
+        Access.SMS_SEND -> "SMS gönderme"
+        Access.ACCESSIBILITY -> "Erişilebilirlik (ekranı kullanma)"
     }
 
     fun reason(a: Access) = when (a) {
@@ -35,15 +41,29 @@ object Accesses {
         Access.BLUETOOTH -> "Bağlanan cihazı tanımak ve Bluetooth'u açıp kapatmak için."
         Access.PHONE_STATE -> "Telefon çalınca veya görüşme bitince makro başlatmak için. Arayan numara okunmaz."
         Access.CALL -> "\"Telefonla ara\" eylemi için."
+        Access.ANSWER -> "Gelen aramayı açmak veya reddetmek için."
+        Access.LOCATION -> "Yere göre çalışan makrolar ve Wi-Fi adını tanımak için. İki adım: önce konuma izin ver, sonra \"Her zaman\"ı seç. Konumun cihazdan çıkmaz; HTTP eyleminde sen kullanırsan gider."
+        Access.SMS_RECEIVE -> "Gelen SMS'in göndereni ve metniyle makro başlatmak için. Eski mesajların okunmaz."
+        Access.SMS_SEND -> "\"SMS gönder\" eylemi için. Ücretli olabilir."
+        Access.ACCESSIBILITY -> "Ekrana dokunma, ekranı okuma ve ses tuşu için. Çok geniş bir yetki; yalnız bu parçaları kullanıyorsan ver. Ayarlarda Yüklü uygulamalar altında mustafadroid'i aç."
     }
 
-    /** Ayar ekranı yerine sistem penceresiyle istenen izin; değilse null. */
-    fun runtime(a: Access): String? = when (a) {
-        Access.BLUETOOTH -> if (Build.VERSION.SDK_INT >= 31) Manifest.permission.BLUETOOTH_CONNECT else null
-        Access.PHONE_STATE -> Manifest.permission.READ_PHONE_STATE
-        Access.CALL -> Manifest.permission.CALL_PHONE
-        else -> null
+    /** Ayar ekranı yerine sistem penceresiyle istenen izinler; yoksa boş. Konumda sıradaki adımı verir. */
+    fun runtime(c: Context, a: Access): List<String> = when (a) {
+        Access.BLUETOOTH -> if (Build.VERSION.SDK_INT >= 31) listOf(Manifest.permission.BLUETOOTH_CONNECT) else emptyList()
+        Access.PHONE_STATE -> listOf(Manifest.permission.READ_PHONE_STATE)
+        Access.CALL -> listOf(Manifest.permission.CALL_PHONE)
+        Access.ANSWER -> listOf(Manifest.permission.ANSWER_PHONE_CALLS)
+        Access.SMS_RECEIVE -> listOf(Manifest.permission.RECEIVE_SMS)
+        Access.SMS_SEND -> listOf(Manifest.permission.SEND_SMS)
+        // Android 12, kesin konumu yaklaşık konumla birlikte istemeyi; 11 ise arka planı ayrı istemeyi şart koşuyor.
+        Access.LOCATION -> if (!foregroundLocation(c)) listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+            else if (Build.VERSION.SDK_INT >= 29) listOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION) else emptyList()
+        else -> emptyList()
     }
+
+    private fun has(c: Context, permission: String) = ContextCompat.checkSelfPermission(c, permission) == PackageManager.PERMISSION_GRANTED
+    fun foregroundLocation(c: Context) = has(c, Manifest.permission.ACCESS_FINE_LOCATION)
 
     @Suppress("DEPRECATION")
     fun granted(c: Context, a: Access): Boolean = when (a) {
@@ -53,8 +73,10 @@ object Accesses {
         Access.WRITE_SETTINGS -> Settings.System.canWrite(c)
         Access.OVERLAY -> Settings.canDrawOverlays(c)
         Access.DND -> c.getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted
-        Access.BLUETOOTH, Access.PHONE_STATE, Access.CALL ->
-            runtime(a)?.let { ContextCompat.checkSelfPermission(c, it) == PackageManager.PERMISSION_GRANTED } ?: true
+        Access.LOCATION -> foregroundLocation(c) && (Build.VERSION.SDK_INT < 29 || has(c, Manifest.permission.ACCESS_BACKGROUND_LOCATION))
+        Access.ACCESSIBILITY -> Settings.Secure.getString(c.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty().split(':')
+            .any { ComponentName.unflattenFromString(it) == ComponentName(c, UiService::class.java) }
+        Access.BLUETOOTH, Access.PHONE_STATE, Access.CALL, Access.ANSWER, Access.SMS_RECEIVE, Access.SMS_SEND -> runtime(c, a).all { has(c, it) }
     }
 
     fun settings(c: Context, a: Access): Intent {
@@ -65,7 +87,8 @@ object Accesses {
             Access.WRITE_SETTINGS -> Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, pkg)
             Access.OVERLAY -> Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pkg)
             Access.DND -> Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
-            Access.BLUETOOTH, Access.PHONE_STATE, Access.CALL -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg)
+            Access.ACCESSIBILITY -> Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+            Access.BLUETOOTH, Access.PHONE_STATE, Access.CALL, Access.ANSWER, Access.LOCATION, Access.SMS_RECEIVE, Access.SMS_SEND -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg)
         }
     }
 }

@@ -14,6 +14,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.content.res.Configuration
+import android.hardware.usb.UsbManager
 import android.location.LocationManager
 import android.media.AudioManager
 import android.media.AudioPlaybackConfiguration
@@ -21,10 +22,12 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.nfc.NfcAdapter
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import android.telephony.TelephonyManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
@@ -33,6 +36,7 @@ import androidx.core.content.IntentCompat
 import com.mustafadroid.app.R
 import com.mustafadroid.app.core.Access
 import com.mustafadroid.app.core.Event
+import com.mustafadroid.app.core.Streak
 import com.mustafadroid.app.ui.MainActivity
 import kotlinx.coroutines.*
 import java.util.concurrent.ConcurrentHashMap
@@ -54,11 +58,18 @@ class EngineService : Service() {
                     val prev = lastBattery
                     lastBattery = level
                     if (prev != null && prev != level) Engine.fire(Event("battery", mapOf("previous" to "$prev", "level" to "$level")))
+                    crossing("battery_temp", Engine.facts.temperature(intent).toString())
                 }
                 Intent.ACTION_POWER_CONNECTED -> state("power", "on")
                 Intent.ACTION_POWER_DISCONNECTED -> state("power", "off")
-                Intent.ACTION_SCREEN_ON -> state("screen", "on")
-                Intent.ACTION_SCREEN_OFF -> state("screen", "off")
+                Intent.ACTION_SCREEN_ON -> { state("screen", "on"); powerKey() }
+                Intent.ACTION_SCREEN_OFF -> { state("screen", "off"); powerKey() }
+                Intent.ACTION_DREAMING_STARTED -> state("dream", "on")
+                Intent.ACTION_DREAMING_STOPPED -> state("dream", "off")
+                UsbManager.ACTION_USB_DEVICE_ATTACHED -> state("usb", "on")
+                UsbManager.ACTION_USB_DEVICE_DETACHED -> state("usb", "off")
+                NfcAdapter.ACTION_ADAPTER_STATE_CHANGED -> changed("nfc")
+                HOTSPOT -> hotspot(intent.getIntExtra("wifi_state", 0), isInitialStickyBroadcast)
                 Intent.ACTION_USER_PRESENT -> state("screen", "unlocked")
                 // Kayıt anında gelen eski durum yeni bir olay değildir.
                 Intent.ACTION_HEADSET_PLUG -> if (!isInitialStickyBroadcast) state("headset", if (intent.getIntExtra("state", 0) == 1) "on" else "off")
@@ -80,8 +91,58 @@ class EngineService : Service() {
     private val wifiCallback = object : ConnectivityManager.NetworkCallback() {
         private val networks = ConcurrentHashMap.newKeySet<Network>()
         // Bir Wi-Fi ağından diğerine geçerken arada "koptu" olayı üretilmez.
-        override fun onAvailable(network: Network) { networks += network; changed("wifi", "on") }
-        override fun onLost(network: Network) { networks -= network; if (networks.isEmpty()) changed("wifi", "off") }
+        override fun onAvailable(network: Network) { networks += network; wifi(true) }
+        override fun onLost(network: Network) { networks -= network; if (networks.isEmpty()) wifi(false) }
+    }
+
+    private val vpnCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) = changed("vpn", "on")
+        override fun onLost(network: Network) = changed("vpn", "off")
+    }
+
+    /** Kullanıcının yazdığı yayın adları. Dışarıya açık olması özelliğin kendisi; gelen veriler kullanılmaz. */
+    private val custom = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (!isInitialStickyBroadcast) Engine.fire(Event("intent", mapOf("intent_action" to intent.action.orEmpty())))
+        }
+    }
+    private var customActions = emptySet<String>()
+    private var destroyed = false
+
+    private val power = Streak(1500)
+    private fun powerKey() { if (Engine.uses("power_toggle")) Engine.fire(Event("power_toggle", mapOf("count" to "${power.hit(SystemClock.elapsedRealtime())}"))) }
+
+    private fun crossing(type: String, now: String) {
+        val old = known.put(type, now)
+        if (old != null && old != now) Engine.fire(Event(type, mapOf("previous" to old, "level" to now)))
+    }
+
+    private fun hotspot(raw: Int, initial: Boolean) {
+        val now = when (raw) { 13 -> "on"; 11 -> "off"; else -> return } // Ara durumlar atlanır.
+        if (initial) known["hotspot"] = now else { known.putIfAbsent("hotspot", if (now == "on") "off" else "on"); changed("hotspot", now) }
+    }
+
+    private var ssid = ""
+    private var wifiJob: Job? = null
+    /** Ağ adı bağlantıdan biraz sonra okunabiliyor. Ağ değişiminde eski ad için "koptu", yeni ad için "bağlandı" üretilir. */
+    @Synchronized private fun wifi(on: Boolean) {
+        wifiJob?.cancel()
+        fun emit(value: String, name: String, switch: Boolean) =
+            Engine.fire(Event("wifi", mapOf("state" to value, "ssid" to name, "switch" to if (switch) "yes" else "no")))
+        if (!on) {
+            if (known.put("wifi", "off") == "on") emit("off", ssid, false)
+            ssid = ""
+            return
+        }
+        wifiJob = scope.launch {
+            delay(1500)
+            val name = Engine.facts.read("ssid").orEmpty()
+            val before = known.put("wifi", "on")
+            val old = ssid
+            ssid = name
+            if (before == "off") emit("on", name, false)
+            else if (old.isNotEmpty() && name.isNotEmpty() && old != name) { emit("off", old, true); emit("on", name, true) }
+        }
     }
 
     private val internetCallback = object : ConnectivityManager.NetworkCallback() {
@@ -118,7 +179,7 @@ class EngineService : Service() {
         if (before == now) return
         when (now) {
             TelephonyManager.EXTRA_STATE_RINGING -> state("call", "ringing")
-            TelephonyManager.EXTRA_STATE_OFFHOOK -> state("call", "active")
+            TelephonyManager.EXTRA_STATE_OFFHOOK -> { if (before == TelephonyManager.EXTRA_STATE_IDLE) state("call", "outgoing"); state("call", "active") }
             TelephonyManager.EXTRA_STATE_IDLE -> state("call", if (before == TelephonyManager.EXTRA_STATE_RINGING) "missed" else "ended")
         }
     }
@@ -131,9 +192,10 @@ class EngineService : Service() {
     override fun onCreate() {
         super.onCreate()
         showForeground()
-        motion = MotionWatcher(this) { type, value -> if (type == "shake") Engine.fire(Event("shake")) else changed(type, value) }
-        for (type in listOf("wifi", "internet", "airplane", "battery_saver", "gps", "ringer", "dnd", "music", "dark", "orientation"))
+        motion = MotionWatcher(this) { type, value -> when (type) { "shake" -> Engine.fire(Event("shake")); "light" -> crossing(type, value); else -> changed(type, value) } }
+        for (type in listOf("wifi", "internet", "airplane", "battery_saver", "gps", "ringer", "dnd", "music", "dark", "orientation", "vpn", "nfc"))
             Engine.facts.read(type)?.let { known[type] = it }
+        ssid = Engine.facts.read("ssid").orEmpty()
 
         // Hepsi yalnız sistemin gönderebildiği yayınlar. Bluetooth ve telefon ayrı süreçten geldiği için EXPORTED gerekiyor.
         ContextCompat.registerReceiver(this, receiver, IntentFilter().apply {
@@ -141,7 +203,8 @@ class EngineService : Service() {
                 Intent.ACTION_SCREEN_OFF, Intent.ACTION_USER_PRESENT, Intent.ACTION_HEADSET_PLUG, Intent.ACTION_AIRPLANE_MODE_CHANGED,
                 PowerManager.ACTION_POWER_SAVE_MODE_CHANGED, LocationManager.PROVIDERS_CHANGED_ACTION, AudioManager.RINGER_MODE_CHANGED_ACTION,
                 NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED, BluetoothDevice.ACTION_ACL_CONNECTED, BluetoothDevice.ACTION_ACL_DISCONNECTED,
-                TelephonyManager.ACTION_PHONE_STATE_CHANGED).forEach(::addAction)
+                TelephonyManager.ACTION_PHONE_STATE_CHANGED, Intent.ACTION_DREAMING_STARTED, Intent.ACTION_DREAMING_STOPPED,
+                UsbManager.ACTION_USB_DEVICE_ATTACHED, UsbManager.ACTION_USB_DEVICE_DETACHED, NfcAdapter.ACTION_ADAPTER_STATE_CHANGED, HOTSPOT).forEach(::addAction)
         }, ContextCompat.RECEIVER_EXPORTED)
         ContextCompat.registerReceiver(this, receiver, IntentFilter().apply {
             listOf(Intent.ACTION_PACKAGE_ADDED, Intent.ACTION_PACKAGE_REMOVED, Intent.ACTION_PACKAGE_REPLACED).forEach(::addAction)
@@ -151,6 +214,8 @@ class EngineService : Service() {
         val cm = getSystemService(ConnectivityManager::class.java)
         cm.registerNetworkCallback(NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build(), wifiCallback)
         cm.registerDefaultNetworkCallback(internetCallback)
+        cm.registerNetworkCallback(NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_VPN)
+            .removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN).build(), vpnCallback)
         getSystemService(AudioManager::class.java).registerAudioPlaybackCallback(playback, Handler(Looper.getMainLooper()))
 
         scope.launch { watchApps() }
@@ -159,9 +224,17 @@ class EngineService : Service() {
     }
 
     /** Algılayıcılar pil harcar; yalnız kullanan makro varken açılır. */
-    private fun update() {
-        motion.watch(listOf("shake", "flip", "proximity").filter { Engine.uses(it) }.toSet())
-        listOf("flip", "proximity").filterNot { Engine.uses(it) }.forEach(known::remove)
+    @Synchronized private fun update() {
+        if (destroyed) return // Kapanırken sırada bekleyen güncelleme dinleyicileri yeniden açmasın.
+        Engine.facts.places.watch(Engine.items("location"))
+        val actions = Engine.items("intent").map { it["action"].trim() }.filter { it.isNotEmpty() }.toSet()
+        if (actions != customActions) {
+            if (customActions.isNotEmpty()) unregisterReceiver(custom)
+            customActions = actions
+            if (actions.isNotEmpty()) ContextCompat.registerReceiver(this, custom, IntentFilter().apply { actions.forEach(::addAction) }, ContextCompat.RECEIVER_EXPORTED)
+        }
+        motion.watch(listOf("shake", "flip", "proximity", "light").filter { Engine.uses(it) }.toSet())
+        listOf("flip", "proximity", "light").filterNot { Engine.uses(it) }.forEach(known::remove)
         stopIfIdle()
     }
 
@@ -174,7 +247,7 @@ class EngineService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         lastStartId = startId
         showForeground()
-        stopIfIdle()
+        update() // Sonradan verilen izinler (ör. konum) burada devreye girer.
         return START_STICKY
     }
 
@@ -220,15 +293,21 @@ class EngineService : Service() {
     }
 
     override fun onDestroy() {
-        unregisterReceiver(receiver)
-        getSystemService(ConnectivityManager::class.java).let { it.unregisterNetworkCallback(wifiCallback); it.unregisterNetworkCallback(internetCallback) }
+        synchronized(this) {
+            destroyed = true
+            scope.cancel()
+            unregisterReceiver(receiver)
+            if (customActions.isNotEmpty()) unregisterReceiver(custom)
+            customActions = emptySet()
+        }
+        Engine.facts.places.watch(emptyList())
+        getSystemService(ConnectivityManager::class.java).let { it.unregisterNetworkCallback(wifiCallback); it.unregisterNetworkCallback(internetCallback); it.unregisterNetworkCallback(vpnCallback) }
         getSystemService(AudioManager::class.java).unregisterAudioPlaybackCallback(playback)
-        scope.cancel()
         motion.watch(emptySet())
         super.onDestroy()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
-    private companion object { const val CHANNEL = "service" }
+    private companion object { const val CHANNEL = "service"; const val HOTSPOT = "android.net.wifi.WIFI_AP_STATE_CHANGED" }
 }

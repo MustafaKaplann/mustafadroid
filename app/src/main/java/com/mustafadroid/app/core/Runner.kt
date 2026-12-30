@@ -12,6 +12,8 @@ object MagicText {
         "macro_name" to "Makronun adı", "device" to "Telefon modeli", "storage_free" to "Boş depolama (GB)", "ringer" to "Zil modu",
         "volume" to "Medya sesi (%)", "wifi" to "Wi-Fi bağlı mı (evet/hayır)",
         "not_title" to "Bildirim başlığı", "not_text" to "Bildirim metni", "app_name" to "Olayın uygulaması", "app_package" to "Olayın uygulama kimliği",
+        "ssid" to "Bağlı Wi-Fi'nin adı", "battery_temp" to "Pil sıcaklığı (°C)",
+        "sms_from" to "SMS'i gönderen", "sms_text" to "SMS metni", "shared_text" to "Paylaşılan metin",
         "bt_name" to "Bluetooth cihazının adı", "var_value" to "Değişen değişkenin yeni değeri",
     )
 

@@ -1,17 +1,26 @@
 package com.mustafadroid.app.engine
 
+import android.annotation.SuppressLint
 import android.app.KeyguardManager
 import android.app.NotificationManager
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
+import android.bluetooth.BluetoothManager
+import android.content.ContentResolver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.res.Configuration
 import android.location.LocationManager
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.net.wifi.WifiManager
+import android.nfc.NfcAdapter
+import android.os.BatteryManager
 import android.os.PowerManager
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.core.location.LocationManagerCompat
 import com.mustafadroid.app.core.Access
@@ -43,21 +52,63 @@ class DeviceFacts(private val context: Context) {
         "music" -> onOff(audio().isMusicActive)
         "in_call" -> onOff(audio().mode == AudioManager.MODE_IN_CALL || audio().mode == AudioManager.MODE_IN_COMMUNICATION)
         "foreground_app" -> foregroundApp()
-        else -> null
+        "mobile" -> onOff(activeHas(NetworkCapabilities.TRANSPORT_CELLULAR))
+        "vpn" -> onOff(anyNetwork { it.hasTransport(NetworkCapabilities.TRANSPORT_VPN) })
+        "nfc" -> onOff(NfcAdapter.getDefaultAdapter(context)?.isEnabled == true)
+        "ssid" -> ssid()
+        "auto_rotate" -> onOff(Settings.System.getInt(context.contentResolver, Settings.System.ACCELEROMETER_ROTATION, 0) == 1)
+        "sync" -> onOff(ContentResolver.getMasterSyncAutomatically())
+        "uptime" -> (SystemClock.elapsedRealtime() / 60_000).toString()
+        "battery_temp" -> context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))?.let(::temperature)?.toString()
+        "location" -> places.last()?.toString()
+        "screen_text" -> UiService.live?.readScreen()
+        "keyboard" -> UiService.live?.let { onOff(it.keyboardVisible()) }
+        "notifications" -> NotificationWatcher.live?.present()
+        else -> when (name.substringBefore(':')) {
+            "volume" -> volume(name.substringAfter(':')).toString()
+            "bluetooth_device" -> bluetooth(name.substringAfter(':'))
+            else -> null
+        }
+    }
+
+    val places = Places(context)
+    fun temperature(battery: Intent) = battery.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) / 10
+
+    fun volume(stream: String): Int {
+        val s = when (stream) { "ring" -> AudioManager.STREAM_RING; "notification" -> AudioManager.STREAM_NOTIFICATION; "alarm" -> AudioManager.STREAM_ALARM; else -> AudioManager.STREAM_MUSIC }
+        return audio().getStreamVolume(s) * 100 / audio().getStreamMaxVolume(s).coerceAtLeast(1)
+    }
+
+    private fun activeHas(transport: Int): Boolean {
+        val cm = context.getSystemService(ConnectivityManager::class.java)
+        return cm.getNetworkCapabilities(cm.activeNetwork)?.hasTransport(transport) == true
+    }
+
+    /** İzin yoksa ya da konum kapalıysa sistem adı gizler; o zaman null. */
+    @Suppress("DEPRECATION") // Yerine gelen yol yalnız geri çağrıyla çalışıyor.
+    private fun ssid(): String? = context.applicationContext.getSystemService(WifiManager::class.java).connectionInfo?.ssid
+        ?.removeSurrounding("\"")?.takeIf { it.isNotEmpty() && it != WifiManager.UNKNOWN_SSID }
+
+    /** Bağlı olup olmadığını söyleyen yöntem herkese açık değil; ulaşılamazsa null. */
+    @SuppressLint("MissingPermission")
+    private fun bluetooth(name: String): String? {
+        if (!Accesses.granted(context, Access.BLUETOOTH)) return null
+        return runCatching {
+            val devices = context.getSystemService(BluetoothManager::class.java).adapter.bondedDevices
+            onOff(devices.any { it.name.orEmpty().contains(name, ignoreCase = true) && it.javaClass.getMethod("isConnected").invoke(it) == true })
+        }.getOrNull()
     }
 
     fun dark(c: Configuration) = onOff(c.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES)
     fun orientation(c: Configuration) = if (c.orientation == Configuration.ORIENTATION_LANDSCAPE) "landscape" else "portrait"
 
     @Suppress("DEPRECATION") // Bağlı ağları anlık okumanın eşzamanlı başka yolu yok.
-    private fun wifi(): Boolean {
+    private fun anyNetwork(test: (NetworkCapabilities) -> Boolean): Boolean {
         val cm = context.getSystemService(ConnectivityManager::class.java)
-        return cm.allNetworks.any { n ->
-            cm.getNetworkCapabilities(n)?.let {
-                it.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) && it.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
-            } == true
-        }
+        return cm.allNetworks.any { n -> cm.getNetworkCapabilities(n)?.let(test) == true }
     }
+
+    private fun wifi() = anyNetwork { it.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) && it.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN) }
 
     private fun foregroundApp(): String? {
         if (!Accesses.granted(context, Access.USAGE)) return null

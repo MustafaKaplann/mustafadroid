@@ -167,18 +167,71 @@ class CoreTest {
     }
     /** Katalogdaki her tetikleyici ve kısıt, kurallarda gerçekten karşılanıyor olmalı. */
     @Test fun everyCatalogPartIsHandled() {
-        val scheduled = setOf("time", "interval", "manual")
+        fun sample(d: Def) = Catalog.create(d).let { i -> i.copy(params = i.params.mapValues { (k, v) ->
+            if (d.fields.first { it.key == k }.kind == FieldKind.PLACE) "41.0,29.0" else v.ifEmpty { "x" } }) }
+        val scheduled = setOf("time", "interval", "manual", "monthly", "date", "sun")
         for (d in Catalog.all.filter { it.kind == Kind.TRIGGER && it.type !in scheduled }) {
-            val t = Catalog.create(d).let { it.copy(params = it.params.mapValues { (_, v) -> v.ifEmpty { "x" } }) }
-            val e = Event(d.type, mapOf("state" to t["state"], "app_package" to "x", "bt_name" to "x", "var_name" to "x", "not_text" to "x", "previous" to "20", "level" to "19"))
+            val t = sample(d)
+            val up = t["op"] == "above"
+            val level = t["level"].toLongOrNull() ?: 0
+            val e = Event(d.type, t.params + mapOf("app_package" to "x", "bt_name" to "x", "var_name" to "x", "not_text" to "x", "sms_from" to "x", "sms_text" to "x",
+                "intent_action" to "x", "shared_text" to "x", "macro_id" to "x", "previous" to "$level", "level" to "${if (up) level + 1 else level - 1}"))
             assertTrue(d.type, Rules.matches(t, e))
         }
         for (d in Catalog.all.filter { it.kind == Kind.CONSTRAINT }) {
-            val base = Catalog.create(d).let { it.copy(params = it.params.mapValues { (_, v) -> v.ifEmpty { "x" } }) }
-            val s = DeviceState(LocalDateTime.of(2026, 1, 5, 12, 0), 50, charging = true, screenOn = true, vars = mapOf("x" to "x")) { if (it == "foreground_app") "x" else base["state"] }
-            assertTrue(d.type, Rules.allows(base, s))
+            val c = sample(d)
+            val s = DeviceState(LocalDateTime.of(2026, 1, 5, 12, 0), 50, charging = true, screenOn = true, vars = mapOf("x" to "x")) {
+                when (it.substringBefore(':')) {
+                    "foreground_app", "ssid", "screen_text" -> "x"; "notifications" -> "x\tx"; "location" -> "41.0,29.0"; "since_run" -> null
+                    "battery_temp", "volume", "uptime" -> "99"; else -> c["state"]
+                }
+            }
+            assertTrue(d.type, Rules.allows(c, s))
         }
     }
+    @Test fun sunTimesForIstanbul() {
+        val zone = java.time.ZoneId.of("Europe/Istanbul"); val ist = Place(41.0082, 28.9784)
+        fun near(expected: String, actual: LocalDateTime?) = assertTrue("$expected ~ $actual", java.time.Duration.between(LocalDateTime.parse(expected), actual).abs().toMinutes() <= 5)
+        near("2026-12-21T08:25", Sun.time(java.time.LocalDate.of(2026, 12, 21), ist, true, zone)); near("2026-12-21T17:38", Sun.time(java.time.LocalDate.of(2026, 12, 21), ist, false, zone))
+        near("2026-06-21T05:32", Sun.time(java.time.LocalDate.of(2026, 6, 21), ist, true, zone)); near("2026-06-21T20:39", Sun.time(java.time.LocalDate.of(2026, 6, 21), ist, false, zone))
+        assertNull(Sun.time(java.time.LocalDate.of(2026, 6, 21), Place(78.0, 15.0), false, zone))
+        assertEquals(true, Sun.isDay(LocalDateTime.of(2026, 6, 21, 12, 0), ist, zone)); assertEquals(false, Sun.isDay(LocalDateTime.of(2026, 6, 21, 23, 0), ist, zone))
+    }
+    @Test fun sunMonthlyAndDateAreScheduledConsistently() {
+        val items = listOf(item("sun", "event" to "set", "side" to "before", "minutes" to "30", "place" to "41.0,29.0"),
+            item("monthly", "day" to "31", "time" to "09:00"), item("date", "date" to "05.01.2027", "time" to "10:15"))
+        for (t in items) { val next = Rules.nextTime(listOf(t), tuesday)!!; assertTrue(t.type, next > tuesday && Rules.dueAt(t, next)); assertFalse(Rules.dueAt(t, next.plusMinutes(1))) }
+        assertEquals(LocalDateTime.of(2027, 2, 28, 9, 0), Rules.nextTime(listOf(items[1]), LocalDateTime.of(2027, 1, 31, 9, 0)))
+        assertNull(Rules.nextTime(listOf(items[2]), LocalDateTime.of(2027, 1, 5, 10, 15))); assertNull(parseDate("31.02.2027"))
+    }
+    @Test fun placesAndZones() {
+        assertNull(Place.parse("91,0")); assertNull(Place.parse("41")); assertNull(Place.parse("a,b")); assertEquals("41.00820,28.97840", Place.parse(" 41.0082, 28.9784 ").toString())
+        assertEquals(349_000.0, Place(41.0082, 28.9784).distanceTo(Place(39.9334, 32.8597)), 5_000.0)
+        assertEquals("on", zoneState(200.0, 200.0)); assertNull(zoneState(260.0, 200.0)); assertEquals("off", zoneState(271.0, 200.0))
+    }
+    @Test fun wifiNameRules() {
+        fun e(state: String, ssid: String, switch: String) = Event("wifi", mapOf("state" to state, "ssid" to ssid, "switch" to switch))
+        val any = item("wifi", "state" to "on"); val home = item("wifi", "state" to "on", "ssid" to "Ev")
+        assertTrue(Rules.matches(any, e("on", "", "no"))); assertFalse("ağ değişimi", Rules.matches(any, e("on", "Ev", "yes")))
+        assertTrue(Rules.matches(home, e("on", "ev", "yes"))); assertFalse(Rules.matches(home, e("on", "", "no")))
+        fun ok(state: String, wifi: String, ssid: String?) = Rules.allows(item("wifi", "state" to state, "ssid" to "Ev"), DeviceState(tuesday, 50, true, true) { if (it == "wifi") wifi else ssid })
+        assertTrue(ok("on", "on", "Ev")); assertFalse(ok("on", "on", null)); assertTrue(ok("off", "off", null)); assertTrue(ok("off", "on", "İş")); assertFalse("ad okunamadı", ok("off", "on", null))
+    }
+    @Test fun smsSenderMatching() {
+        assertTrue(Rules.sameSender("0555 111 22 33", "+905551112233")); assertFalse(Rules.sameSender("0555 111 22 33", "+905551112234"))
+        assertTrue(Rules.sameSender("banka", "BANKA")); assertTrue(Rules.sameSender("", "x")); assertFalse(Rules.sameSender("Banka1234567", "+901234567"))
+    }
+    @Test fun cooldownAndScreenTextConstraints() {
+        val m = Macro("x", constraints = listOf(item("cooldown", "minutes" to "10")))
+        fun s(since: String?) = DeviceState(tuesday, 50, true, true) { if (it == "since_run:${m.id}") since else null }
+        assertTrue(Rules.allows(m, s(null))); assertFalse(Rules.allows(m, s("9"))); assertTrue(Rules.allows(m, s("10")))
+        assertFalse("ekran okunamıyorsa çalışmaz", Rules.allows(item("screen_text", "text" to "a", "state" to "off"), s(null)))
+    }
+    @Test fun smsLimitKeepsBlocking() {
+        val g = LoopGuard(limit = 2, windowMs = 1000, resetOnBlock = false)
+        assertTrue(g.allow("s", 0) && g.allow("s", 1)); assertFalse(g.allow("s", 2)); assertFalse(g.allow("s", 3)); assertTrue(g.allow("s", 1002))
+    }
+    @Test fun powerKeyStreak() { val s = Streak(1500); assertEquals(listOf(1, 2, 3, 1), listOf(0L, 1000L, 2500L, 4100L).map(s::hit)) }
     @Test fun phoneNumbersCannotCarryOperatorCodes() {
         assertEquals("+905551112233", PhoneNumber.clean("+90 (555) 111-22 33"))
         for (bad in listOf("*#06#", "**21*555#", "tel:112", "", "12")) assertNull(bad, PhoneNumber.clean(bad))

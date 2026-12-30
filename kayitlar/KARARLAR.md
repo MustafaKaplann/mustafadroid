@@ -40,3 +40,8 @@ Her karar: ne seçildi, neden, kim karar verdi. Değişen karar silinmez; yeni k
 ## K-009 · APK'lar Drive üzerinden iletilir (2026-12-30)
 - **Karar veren:** Mustafa.
 - **Uygulama biçimi (Claude):** Her sürüm aynı adla `Drive / mustafadroid / mustafadroid.apk` dosyasının üzerine yazılır; sürümlü kopya `cikti/` içinde kalır. Hep aynı anahtarla imzalanır ki üstüne kurulabilsin.
+
+## K-010 · MacroDroid'de ne varsa eklenecek (2026-12-30)
+- **Karar veren:** Mustafa. K-008'de dışarıda tutulan SMS ve erişilebilirlik de buna dahil.
+- **Uygulama biçimi (Claude):** Android'in izin verdiği her şey sürüm sürüm eklenir. Root, özel donanım (saat, Pebble, araç) veya üreticinin sunucusunu gerektiren parçalar ayrıca işaretlenir.
+- **Sıra (öneri):** 0.4.0'da takvim, kişiler, kronometre, dizi/sözlük, "şu olana kadar bekle", hava durumu, kamera ve ses kaydı, ekran görüntüsünden metin okuma ve ADB izniyle açılan gizli ayarlar.

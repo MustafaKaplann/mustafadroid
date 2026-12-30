@@ -70,6 +70,10 @@ class NotificationWatcher : NotificationListenerService() {
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
         seen.remove(sbn.key)
+        if (sbn.packageName != packageName && !sbn.isOngoing && sbn.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0)
+            Engine.fire(Event("notification_removed", mapOf("app_package" to sbn.packageName, "app_name" to Engine.appName(sbn.packageName),
+                "not_title" to sbn.notification.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty(),
+                "not_text" to sbn.notification.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty())))
         replied.entries.removeIf { SystemClock.elapsedRealtime() - it.value > 60_000 }
     }
 
@@ -82,6 +86,12 @@ class NotificationWatcher : NotificationListenerService() {
         RemoteInput.addResultsToIntent(inputs, intent, Bundle().apply { inputs.filter { it.allowFreeFormInput }.forEach { putCharSequence(it.resultKey, text) } })
         replied[key] = SystemClock.elapsedRealtime()
         action.actionIntent.send(this, 0, intent)
+    }
+
+    /** Her satır bir bildirim: paket, sekme, başlık ve metin. */
+    fun present(): String = activeNotifications.orEmpty().filter { it.packageName != packageName }.joinToString("\n") {
+        val e = it.notification.extras
+        it.packageName + "\t" + "${e.getCharSequence(Notification.EXTRA_TITLE) ?: ""} ${e.getCharSequence(Notification.EXTRA_TEXT) ?: ""}".replace('\n', ' ')
     }
 
     fun dismiss(key: String) = cancelNotification(key)

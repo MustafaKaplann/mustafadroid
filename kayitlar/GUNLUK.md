@@ -89,3 +89,15 @@ Hepsi `C:\Users\Mustafa\mustafadroid-tools` altında; bilgisayardaki mevcut Node
 - İmza 0.1.0 ile aynı; üstüne kurulabilir. SHA-256 `7ab8b4c7ddde94d8fa9761cef5b2427a4f8acdf73d6b963e7cbbe917dfea6821`
 - **Yapılmadı:** 0.2.0 hiçbir cihazda çalıştırılmadı. Yeni ekranlar, algılayıcılar, pencereler ve bildirim yanıtı telefonda denenmeli.
 - APK Drive'daki `mustafadroid` klasörüne kopyalandı (K-009).
+
+### 0.2.0 cihaz denemesi (02:52-02:53)
+- Mustafa 0.2.0'ı kurup denedi, sorun olmadığını söyledi. Gönderdiği günlükte "Sallayınca fener" 02:52:53'ten itibaren art arda çalışıp hatasız bitiyor; 0.1.0'ın kayıtları da duruyor (üstüne kurulum veriyi korudu).
+- Görüntüde "Değişkenler" sekmesinin adı kesiliyordu; "Değişken" yapıldı.
+
+### Sürüm 0.3.0 (03:04'de tamamlandı)
+- **Sayılar:** tetikleyici 29'dan 52'ye, eylem 56'dan 75'e, kısıt 22'den 39'a çıktı.
+- **Tetikleyiciler:** SMS, yere varma/ayrılma, gün doğumu/batımı, ayın günü, tek tarih, Wi-Fi adı, NFC ve NFC etiketi, USB, erişim noktası, VPN, pil sıcaklığı, ışık, ses tuşu, güç tuşuna art arda basma, ekranda metin, ekran koruyucu, bildirim kapanması, metin paylaşma, başka uygulamadan yayın, ana ekran aracı, yüzen düğme, makro bitince, makro açılıp kapanınca, giden arama.
+- **Eylemler:** ekrana dokunma, kaydırma, yazıya dokunma, kutuya yazma, ekranı okuma, yazı bekleme, sistem tuşları ve ekran görüntüsü, SMS, aramayı açma/kapatma, dosya yazma/okuma/silme, ekran üstü yazı, konum, eşitleme, Intent, uygulama kapatma; bildirime düğme; başka makronun bitmesini bekleme.
+- **Kontroller:** 38/38 test, lint hatası yok (9 uyarı). Her eylemin, tetikleyici olayının ve kısıt durumunun kod karşılığı taramayla doğrulandı. Gün doğumu hesabı İstanbul için 5 dakika payla sınandı.
+- **Yapılmadı:** 0.3.0 cihazda çalıştırılmadı.
+- SHA-256 `1a6fe3b34e2b0663e691f516eccab75b84a9b1e784639460d47384087a3e0828`. Drive'daki `mustafadroid.apk` bu sürümle değiştirildi.

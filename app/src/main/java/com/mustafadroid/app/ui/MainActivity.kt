@@ -72,7 +72,7 @@ private fun Root() {
     Scaffold(
         bottomBar = {
             PrimaryTabRow(tab, Modifier.navigationBarsPadding()) {
-                listOf("Makrolar", "Değişkenler", "Günlük", "İzinler").forEachIndexed { i, t ->
+                listOf("Makrolar", "Değişken", "Günlük", "İzinler").forEachIndexed { i, t ->
                     Tab(tab == i, { tab = i }, text = { Text(t, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium) })
                 }
             }
@@ -247,6 +247,7 @@ private fun LogScreen() {
             TextButton(onClick = { Engine.store.clearLog() }, enabled = log.isNotEmpty()) { Text("Temizle") }
         }
         OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Günlükte ara, ör. hata") }, singleLine = true)
+        Spacer(Modifier.height(8.dp))
         if (log.isEmpty()) Text("Henüz kayıt yok.", Modifier.padding(vertical = 16.dp))
         LazyColumn {
             items(log.filter { it.contains(query.trim(), ignoreCase = true) }) {
