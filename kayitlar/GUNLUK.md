@@ -189,3 +189,12 @@ Hepsi `C:\Users\Mustafa\mustafadroid-tools` altında; bilgisayardaki mevcut Node
 ### Hedef listelerin kapanışı (2026-12-30)
 - Mustafa'nın saati olmadığı için kalan 5 saat özelliği kapsam dışı bırakıldı (K-016). Kod değişmedi, yeni sürüm çıkmadı.
 - Sıradaki: 0.10.0'ın telefonda denenmesi. Telefonda denenen son sürüm hâlâ 0.3.0.
+
+### Sürüm 0.11.0 (06:39'de tamamlandı)
+- **İstek (Mustafa):** Uygulamaya işe yarar, mantıklı, yaratıcı makrolar; sayısına Claude karar versin.
+- **10 yeni hazır makro** (toplam 19, artık gruplu): Doğrulama kodunu kopyala, Arabam nerede?, Arayana kısa mesaj, Sen karar ver, Unutulan feneri kapat, Şarj bekçisi, Telefonumu bul, Odak 25 + 5, Günlük uygulama süresi, Uyku zamanlayıcısı. Kendiliğinden eklenmez; "Hazır makrolar" listesinden seçilip kaydedilir.
+- **Düzeltme:** "Ses çal" eylemindeki alarm sesi zil kanalından çalıyordu, sessizdeki telefonda duyulmazdı. Artık alarm kanalından çalıyor.
+- **Düzeltme:** Makroda arayan numara kullanılıyorsa Arama kaydı izni de isteniyor; önceden numara sessizce boş kalırdı.
+- **Kontroller:** 85/85 test (7'si yeni makroları sahte olaylarla baştan sona çalıştırıyor), lint hatası yok, her parçanın kod karşılığı tarandı.
+- **Yapılmadı:** 0.11.0 cihazda çalıştırılmadı.
+- SHA-256 `90e641fefc36a6745a9d21c24bfaa5a5aeb7520b2c86697a1b382142481d73c9`. Drive'daki `mustafadroid.apk` bu sürümle değiştirildi.

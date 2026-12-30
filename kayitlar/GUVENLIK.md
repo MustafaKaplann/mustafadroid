@@ -98,3 +98,11 @@ G-003 için SHA-256: `61c4a11e74ae8b812a066ab922297bcdf24d3cd44916dc87fc0d9791d0
 |---|---|---|---|---|
 | G-051 | 2026-12-30 | Telefon ve saat Bluetooth'tan istek kabul ediyor | orta | Önlem: yalnız eşleşmiş ve kendini saat (telefonda) ya da telefon (saatte) olarak tanıtan cihaz; bağlantı şifreli; ileti en çok 64 KB; 10 saniye sınırı. Telefon yalnız makroda adı geçen düğmeyi kabul eder ve yalnız böyle bir makro varken dinler. Eşleşmiş saatteki başka bir uygulama da düğmeye basabilir |
 | G-052 | 2026-12-30 | Saat uygulaması ek izin istiyor | düşük | Üste çizme ve ayar yazma izni yalnız uygulama açma ve parlaklık için; verilmezse diğer işler çalışır |
+
+### 0.11.0 ile eklenenler
+
+| No | Tarih | Konu | Önem | Durum |
+|---|---|---|---|---|
+| G-053 | 2026-12-30 | Hazır makro doğrulama kodunu panoya koyuyor | orta | Kullanıcı ekler. Kod günlüğe yazılmaz, değişkeni silinir; ama panoda kalır ve ekrandaki uygulama okuyabilir |
+| G-054 | 2026-12-30 | "Telefonumu bul" gizli sözünü bilen telefonu çaldırabilir | düşük | Yalnız ses ve fener; konum gönderilmez. Açıklamada sözün değiştirilmesi isteniyor |
+| G-055 | 2026-12-30 | "Arayana kısa mesaj" SMS gönderir | düşük | Yalnız bildirimdeki mesaja dokununca; dakikada en çok 5 SMS sınırı geçerli |

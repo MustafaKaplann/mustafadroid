@@ -417,6 +417,75 @@ class CoreTest {
         fails { Backup.decode("[]") }; fails { Backup.decode("""{"app":"baska","version":1,"macros":[]}""") }
     }
     @Test fun templatesAreValid() { Templates.all.forEach { assertNull(it.description, Catalog.validate(it.macro)) } }
+    /** Hazır makroyu cihaz yerine geçen [facts] ile çalıştırır; yapılan eylemleri "tür:ayrıntı" olarak verir. */
+    private fun template(name: String, event: Event, vars: MutableMap<String, String> = mutableMapOf(), facts: Map<String, String> = emptyMap(), answer: (Item) -> String? = { null }): List<String> {
+        val done = mutableListOf<String>()
+        val host = object : Host {
+            override suspend fun perform(action: Item): Map<String, String> {
+                done += action.type + ":" + action["text"].ifEmpty { action["url"] }.ifEmpty { action["op"] }.ifEmpty { action["mode"] }.ifEmpty { action["level"] }
+                answer(action)?.let { vars[action["var"]] = it }
+                return emptyMap()
+            }
+            override fun values() = mapOf("charging" to (facts["charging"] ?: "hayır"), "volume" to "40", "date" to "30.12.2026", "time" to "10:00")
+            override fun getVars() = vars
+            override fun setVar(name: String, value: String) { vars[name] = value }
+            override fun removeVar(name: String) { vars.remove(name) }
+            override fun log(message: String) = fail(message)
+            override fun allows(constraints: List<Item>) = DeviceState(tuesday, 50, charging = false, screenOn = true, vars = vars, event = event, fact = { facts[it] }).let { s -> constraints.all { Rules.allows(it, s) } }
+        }
+        runBlocking { Runner.run(Templates.all.single { it.macro.name == name }.macro.actions.filter { it.type != "wait" }, event, host) }
+        return done
+    }
+    private fun by(type: String, vararg p: Pair<String, String>) = Event(type, mapOf(*p) + ("trigger_type" to type))
+
+    @Test fun codeTemplateFindsTheCode() {
+        for ((sms, code) in listOf("Doğrulama kodunuz: 482913" to "482913", "482913 kodunu kimseyle paylaşma. B002" to "482913", "1250 TL ödeme için şifreniz 7788" to "7788",
+            "Your code is 123456." to "123456", "Şifre: 0042" to "0042"))
+            assertEquals(sms, listOf("clipboard:$code", "toast:Kod kopyalandı: $code"), template("Doğrulama kodunu kopyala", by("sms", "sms_text" to sms)))
+        assertTrue(template("Doğrulama kodunu kopyala", by("sms", "sms_text" to "Kodun yakında gelecek, 0555 yerine 05551234567 ara".replace("0555 yerine ", ""))).isEmpty())
+    }
+    @Test fun carTemplateSavesThenOpens() {
+        val vars = mutableMapOf<String, String>()
+        assertEquals(listOf("toast:Henüz kayıtlı yer yok"), template("Arabam nerede?", Event("manual"), vars))
+        assertEquals(listOf("get_location:", "notify:30.12.2026 10:00"), template("Arabam nerede?", by("bluetooth"), vars) { if (it.type == "get_location") "36.80000,34.60000" else null })
+        assertTrue(template("Arabam nerede?", Event("manual"), vars).last().endsWith("destination=36.80000%2C34.60000"))
+    }
+    @Test fun callerGetsSmsOnlyWhenAsked() {
+        fun sent(answer: String, number: String = "05551112233") = template("Arayana kısa mesaj", by("call", "call_number" to number, "call_name" to "Ali")) { if (it.type == "notify_ask") answer else null }.filter { it.startsWith("send_sms") }
+        assertEquals(listOf("send_sms:Birazdan ararım"), sent("Birazdan ararım"))
+        assertTrue(sent("Hayır").isEmpty() && sent("").isEmpty() && sent("Birazdan ararım", number = "").isEmpty())
+        assertTrue(Access.CALL_LOG in Catalog.accesses(Templates.all.single { it.macro.name == "Arayana kısa mesaj" }.macro))
+    }
+    @Test fun chargeGuardRingsOnlyWhenArmedAndLocked() {
+        val vars = mutableMapOf<String, String>(); val name = "Şarj bekçisi"
+        assertTrue(template(name, by("power"), vars, mapOf("locked" to "on")).isEmpty())
+        assertEquals(listOf("toast:Önce telefonu şarja tak"), template(name, Event("manual"), vars))
+        template(name, Event("manual"), vars, mapOf("charging" to "evet")); assertEquals("açık", vars["sarj_bekcisi"])
+        assertEquals(60, template(name, by("power"), vars.toMutableMap(), mapOf("locked" to "on")).count { it.startsWith("sound") })
+        assertEquals(0, template(name, by("power"), vars, mapOf("locked" to "off")).count { it.startsWith("sound") }); assertEquals("kapalı", vars["sarj_bekcisi"])
+    }
+    @Test fun focusTemplateSteps() {
+        fun at(e: Event, seconds: Int) = template("Odak 25 + 5", e, facts = mapOf("stopwatch:odak" to "$seconds"))
+        assertEquals(listOf("dnd:priority", "stopwatch:restart"), at(Event("manual"), 0).take(2))
+        assertEquals("toast:Odak iptal edildi", at(Event("manual"), 90).last())
+        assertEquals(listOf("dnd:off", "notify:5 dakika mola ver"), at(by("stopwatch"), 1500).take(2))
+        assertEquals("stopwatch:reset", at(by("stopwatch"), 1800).first())
+    }
+    @Test fun appLimitTemplateCountsOnlyInTheApp() {
+        fun at(type: String, seconds: Int = 10) = template("Günlük uygulama süresi", by(type), facts = mapOf("stopwatch:günlük süre" to "$seconds"))
+        assertEquals(listOf("stopwatch:start"), at("app_opened")); assertEquals(2, at("app_opened", 1900).size)
+        assertEquals(listOf("stopwatch:stop"), at("app_closed")); assertEquals(listOf("stopwatch:stop"), at("screen")); assertEquals(listOf("stopwatch:reset"), at("time"))
+        assertEquals("overlay_text:Bugünlük süren doldu", at("stopwatch", 1800).last())
+    }
+    @Test fun smallTemplates() {
+        assertTrue(template("Sen karar ver", Event("manual")) { if (it.type == "input") "a, b" else null }.last() in listOf("message:a", "message:b"))
+        assertEquals(1, template("Sen karar ver", Event("manual")) { if (it.type == "input") "" else null }.size)
+        assertEquals("volume:40", template("Uyku zamanlayıcısı", Event("manual")) { if (it.type == "choose") "15" else null }.last())
+        assertEquals(1, template("Uyku zamanlayıcısı", Event("manual")) { if (it.type == "choose") "" else null }.size)
+        assertEquals(1, template("Unutulan feneri kapat", by("torch")) { if (it.type == "wait_event") "evet" else null }.size)
+        assertEquals(3, template("Unutulan feneri kapat", by("torch")) { if (it.type == "wait_event") "hayır" else null }.size)
+        assertEquals(1, template("Telefonumu bul", by("sms"), facts = mapOf("locked" to "off")).count { it.startsWith("sound") })
+    }
     @Test fun oldMacroFilesStillOpen() {
         val old = """{"name":"Eski","enabled":true,"triggers":[{"type":"screen","params":{"state":"on"},"enabled":true,"id":"1"}],"actions":[],"constraints":[],"id":"m"}"""
         assertEquals("Eski", Json.decodeFromString<Macro>(old).name)

@@ -107,7 +107,7 @@ private fun Root(page: MutableState<Int>) {
             }
         }
     }
-    if (templates) ListDialog("Hazır makrolar", Templates.all, { it.macro.name }, { templates = false }, detail = { it.description }) { templates = false; edit(it.macro) }
+    if (templates) ListDialog("Hazır makrolar", Templates.all, { it.macro.name }, { templates = false }, group = { it.group }, detail = { it.description }) { templates = false; edit(it.macro) }
 }
 
 @Composable

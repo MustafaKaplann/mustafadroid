@@ -333,7 +333,9 @@ object Catalog {
         // Resim seçilmediyse ekranın kendisi okunur.
         if (kind == Kind.ACTION && item.type in setOf("ai_image", "qr_read")) return if (item["uri"].isBlank()) listOf(Access.ACCESSIBILITY) else emptyList()
         val def = find(kind, item.type) ?: return emptyList()
-        return def.accesses + def.fields.mapNotNull { f -> f.access?.takeIf { item[f.key].isNotBlank() } } + def.fields.filter { it.kind == FieldKind.ITEMS }.flatMap { f -> Nested.decode(item[f.key]).filter { it.enabled }.flatMap { accesses(f.of, it) } }
+        // Android arayan numarayı yalnız arama kaydı izniyle veriyor.
+        val number = if (item.params.values.any { "{call_number}" in it }) listOf(Access.CALL_LOG) else emptyList()
+        return number + def.accesses + def.fields.mapNotNull { f -> f.access?.takeIf { item[f.key].isNotBlank() } } + def.fields.filter { it.kind == FieldKind.ITEMS }.flatMap { f -> Nested.decode(item[f.key]).filter { it.enabled }.flatMap { accesses(f.of, it) } }
     }
 
     fun accesses(m: Macro): Set<Access> = parts(m).flatMap { (kind, items) -> items.filter { it.enabled }.flatMap { accesses(kind, it) } }.toSet()

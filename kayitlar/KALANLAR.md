@@ -1,6 +1,6 @@
 # Kalan özellikler
 
-MacroDroid 6.3.6 envanterinde karşılığı işaretlenmemiş satırların gruplanmış hâli (2026-12-30, 0.10.0 sonrası). Adlar APK'daki sınıf adlarıdır; bazıları aynı özelliğin birden çok parçasıdır. Gruplama sınıf adına bakılarak yapıldı, her biri tek tek denenmedi.
+MacroDroid 6.3.6 envanterinde karşılığı işaretlenmemiş satırların gruplanmış hâli (2026-12-30, 0.11.0 sonrası). Adlar APK'daki sınıf adlarıdır; bazıları aynı özelliğin birden çok parçasıdır. Gruplama sınıf adına bakılarak yapıldı, her biri tek tek denenmedi.
 
 | Grup | Tetikleyici | Eylem | Kısıt | Toplam |
 |---|---|---|---|---|

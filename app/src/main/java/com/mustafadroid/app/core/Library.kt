@@ -25,7 +25,7 @@ object Backup {
     }
 }
 
-class Template(val description: String, private val build: () -> Macro) {
+class Template(val description: String, val group: String = "Temel", private val build: () -> Macro) {
     val macro: Macro get() = build()
 }
 
@@ -38,6 +38,13 @@ object Templates {
     private fun t(type: String, vararg p: Pair<String, String>) = part(Kind.TRIGGER, type, *p)
     private fun a(type: String, vararg p: Pair<String, String>) = part(Kind.ACTION, type, *p)
     private fun c(type: String, vararg p: Pair<String, String>) = part(Kind.CONSTRAINT, type, *p)
+
+    /** Karşılaştırma yerine kısıtlara bakan "Eğer". */
+    private fun whenever(vararg constraints: Item) = a("if", "when" to Nested.encode(constraints.toList()))
+    private fun by(trigger: String) = c("by_trigger", "trigger" to trigger)
+    private const val DAILY = "Günlük hayat"
+    private const val SAFETY = "Güvenlik"
+    private const val FOCUS = "Odak ve uyku"
 
     val all = listOf(
         Template("Her gece 23:00'te telefonu titreşime alır.") {
@@ -73,6 +80,149 @@ object Templates {
                 a("set_var", "name" to "notlar", "value" to "{v=notlar}\n{date} {time}  {v=not}"),
                 a("toast", "text" to "Not eklendi"),
                 a("endif")))
+        },
+
+        Template("SMS'le gelen doğrulama kodunu bulup panoya kopyalar; sana yapıştırmak kalır.", DAILY) {
+            Macro("Doğrulama kodunu kopyala", triggers = listOf("kod", "code", "şifre").map { t("sms", "contains" to it) }, actions = listOf(
+                // Önce "kod" sözünden sonraki sayı aranır; tutar veya tarih kod sanılmasın.
+                a("text", "text" to "{sms_text}", "op" to "extract", "find" to """(?i)(?:kod|code|[şŞ]ifre)\D{0,30}(\d{4,8})(?!\d)""", "var" to "kod"),
+                a("if", "left" to "{v=kod}", "op" to "=", "right" to ""),
+                a("text", "text" to "{sms_text}", "op" to "extract", "find" to """(?<!\d)\d{4,8}(?!\d)""", "var" to "kod"),
+                a("endif"),
+                a("if", "left" to "{v=kod}", "op" to "!=", "right" to ""),
+                a("clipboard", "text" to "{v=kod}"),
+                a("toast", "text" to "Kod kopyalandı: {v=kod}"),
+                a("endif"),
+                a("del_var", "name" to "kod")))
+        },
+        Template("Arabanın Bluetooth'u kopunca yerini kaydeder. Elle çalıştırınca oraya yürüyüş yolunu açar. Bluetooth adına arabanınkini yaz.", DAILY) {
+            Macro("Arabam nerede?", triggers = listOf(t("bluetooth", "state" to "off", "name" to "Araba"), t("manual")), actions = listOf(
+                whenever(by("bluetooth")),
+                a("get_location", "var" to "araba_yeri"),
+                a("set_var", "name" to "araba_saati", "value" to "{date} {time}"),
+                a("notify", "title" to "Arabanın yeri kaydedildi", "text" to "{v=araba_saati}"),
+                a("elseif", "left" to "{v=araba_yeri}", "op" to "=", "right" to ""),
+                a("toast", "text" to "Henüz kayıtlı yer yok"),
+                a("else"),
+                a("toast", "text" to "Park zamanı: {v=araba_saati}"),
+                a("open_url", "url" to "https://www.google.com/maps/dir/?api=1&travelmode=walking&destination={v=araba_yeri}"),
+                a("endif")))
+        },
+        Template("Cevapsız kalan veya reddettiğin aramadan sonra sorar; dokunduğun mesajı arayana SMS atar.", DAILY) {
+            Macro("Arayana kısa mesaj", triggers = listOf(t("call", "state" to "missed")), actions = listOf(
+                a("if", "left" to "{call_number}", "op" to "!=", "right" to ""),
+                a("notify_ask", "title" to "{call_name} {call_number}", "text" to "Kısa mesaj atayım mı?", "options" to "Birazdan ararım, Meşgulüm yazabilirsin, Hayır", "seconds" to "900", "var" to "arayana"),
+                a("if", "left" to "{v=arayana}", "op" to "=", "right" to ""),
+                a("elseif", "left" to "{v=arayana}", "op" to "!=", "right" to "Hayır"),
+                a("send_sms", "number" to "{call_number}", "text" to "{v=arayana}"),
+                a("endif"),
+                a("endif")))
+        },
+        Template("Kararsız kalınca seçenekleri yaz, birini o seçsin.", DAILY) {
+            Macro("Sen karar ver", triggers = listOf(t("manual")), actions = listOf(
+                a("input", "text" to "Seçenekleri virgülle yaz. Örnek: pizza, döner, evde yemek", "var" to "secenekler"),
+                a("if", "left" to "{v=secenekler}", "op" to "=", "right" to ""), a("stop"), a("endif"),
+                a("list", "name" to "secenekler", "op" to "split", "value" to ","),
+                a("list", "name" to "secenekler", "op" to "shuffle"),
+                a("list", "name" to "secenekler", "op" to "get", "index" to "1", "var" to "karar"),
+                a("vibrate", "ms" to "200"),
+                a("message", "title" to "Karar verildi", "text" to "{v=karar}")))
+        },
+        Template("Fener 5 dakika açık kalırsa kapatır; cebinde açık unutulan fener pili bitirmez.", DAILY) {
+            Macro("Unutulan feneri kapat", triggers = listOf(t("torch")), actions = listOf(
+                a("wait_event", "items" to Nested.encode(listOf(t("torch", "state" to "off"))), "seconds" to "300", "var" to "fener_kapandi"),
+                a("if", "left" to "{v=fener_kapandi}", "op" to "=", "right" to "hayır"),
+                a("flashlight", "state" to "off"),
+                a("toast", "text" to "Fener açık unutulmuştu, kapattım"),
+                a("endif")))
+        },
+
+        Template("Kafede veya kütüphanede: elle çalıştırıp telefonu kilitle. Biri şarjdan çekerse kilit açılana kadar alarm çalar. Alarm sesini sona getirir.", SAFETY) {
+            Macro("Şarj bekçisi", triggers = listOf(t("manual"), t("power", "state" to "off")), actions = listOf(
+                whenever(by("power")),
+                a("if", "left" to "{v=sarj_bekcisi}", "op" to "=", "right" to "açık"),
+                a("set_var", "name" to "sarj_bekcisi", "value" to "kapalı"),
+                a("volume", "stream" to "alarm", "level" to "100"),
+                a("loop", "count" to "60"),
+                whenever(c("locked", "state" to "off")), a("break"), a("endif"),
+                a("vibrate", "ms" to "800"),
+                a("sound", "sound" to "alarm", "seconds" to "5"),
+                a("endloop"),
+                a("endif"),
+                a("elseif", "left" to "{v=sarj_bekcisi}", "op" to "=", "right" to "açık"),
+                a("set_var", "name" to "sarj_bekcisi", "value" to "kapalı"),
+                a("toast", "text" to "Şarj bekçisi kapandı"),
+                a("elseif", "left" to "{charging}", "op" to "=", "right" to "evet"),
+                a("set_var", "name" to "sarj_bekcisi", "value" to "açık"),
+                a("toast", "text" to "Şarj bekçisi açık. Telefonu kilitle"),
+                a("else"),
+                a("toast", "text" to "Önce telefonu şarja tak"),
+                a("endif")))
+        },
+        Template("Sessizdeki telefonu buldurur: başka telefondan gizli sözü SMS at, alarm çalar ve fener yanıp söner. Sözü kendine göre değiştir.", SAFETY) {
+            Macro("Telefonumu bul", triggers = listOf(t("sms", "contains" to "telefonum nerede")), actions = listOf(
+                a("volume", "stream" to "alarm", "level" to "100"),
+                a("loop", "count" to "12"),
+                a("flashlight", "state" to "on"),
+                a("sound", "sound" to "alarm", "seconds" to "5"),
+                a("flashlight", "state" to "off"),
+                whenever(c("locked", "state" to "off")), a("break"), a("endif"),
+                a("wait", "seconds" to "1"),
+                a("endloop")))
+        },
+
+        Template("Elle başlat: 25 dakika Rahatsız Etmeyin, sonra 5 dakika mola haberi. Yeniden çalıştırırsan iptal eder.", FOCUS) {
+            Macro("Odak 25 + 5", triggers = listOf(t("manual"), t("stopwatch", "name" to "odak", "level" to "1500"), t("stopwatch", "name" to "odak", "level" to "1800")), actions = listOf(
+                whenever(by("stopwatch"), c("stopwatch", "name" to "odak", "op" to "above", "level" to "1700")),
+                a("stopwatch", "name" to "odak", "op" to "reset"),
+                a("notify", "title" to "Mola bitti", "text" to "Yeni tur için makroyu yeniden çalıştır"),
+                a("sound"),
+                whenever(by("stopwatch")).copy(type = "elseif"),
+                a("dnd", "mode" to "off"),
+                a("notify", "title" to "25 dakika doldu", "text" to "5 dakika mola ver"),
+                a("sound"),
+                whenever(c("stopwatch", "name" to "odak", "op" to "above", "level" to "0")).copy(type = "elseif"),
+                a("stopwatch", "name" to "odak", "op" to "reset"),
+                a("dnd", "mode" to "off"),
+                a("toast", "text" to "Odak iptal edildi"),
+                a("else"),
+                a("dnd", "mode" to "priority"),
+                a("stopwatch", "name" to "odak", "op" to "restart"),
+                a("toast", "text" to "25 dakika başladı. Kolay gelsin"),
+                a("endif")))
+        },
+        Template("Instagram'da günde toplam 30 dakikayı doldurunca uyarır, sonra her açışında hatırlatır. Üç yerde uygulamayı veya süreyi değiştirebilirsin.", FOCUS) {
+            val limit = "1800"; val app = "package" to "com.instagram.android"; val watch = "name" to "günlük süre"
+            Macro("Günlük uygulama süresi", triggers = listOf(t("app_opened", app), t("app_closed", app), t("screen", "state" to "off"), t("time", "time" to "00:00"), t("stopwatch", watch, "level" to limit)), actions = listOf(
+                whenever(by("app_opened")),
+                a("stopwatch", watch, "op" to "start"),
+                whenever(c("stopwatch", watch, "op" to "above", "level" to limit)),
+                a("overlay_text", "text" to "Bugünkü süren dolmuştu", "seconds" to "8", "side" to "center"),
+                a("endif"),
+                whenever(by("stopwatch")).copy(type = "elseif"),
+                a("vibrate", "ms" to "600"),
+                a("overlay_text", "text" to "Bugünlük süren doldu", "seconds" to "15", "side" to "center"),
+                whenever(by("time")).copy(type = "elseif"),
+                a("stopwatch", watch, "op" to "reset"),
+                a("else"),
+                a("stopwatch", watch, "op" to "stop"),
+                a("endif")))
+        },
+        Template("Müzikle uyuyanlar için: süreyi seç, dolunca sesi yavaşça kısıp müziği durdurur ve sesi eski hâline getirir.", FOCUS) {
+            Macro("Uyku zamanlayıcısı", triggers = listOf(t("manual")), actions = listOf(
+                a("choose", "text" to "Müzik kaç dakika sonra dursun?", "options" to "15, 30, 45, 60", "var" to "uyku"),
+                a("if", "left" to "{v=uyku}", "op" to "=", "right" to ""), a("stop"), a("endif"),
+                a("toast", "text" to "{v=uyku} dakika sonra duracak"),
+                a("calc", "expr" to "{v=uyku} * 60", "var" to "uyku"),
+                a("wait", "seconds" to "{v=uyku}"),
+                a("set_var", "name" to "uyku_sesi", "value" to "{volume}"),
+                a("loop", "count" to "8"),
+                a("volume_step", "dir" to "down"),
+                a("wait", "seconds" to "4"),
+                a("endloop"),
+                a("media", "key" to "pause"),
+                a("wait", "seconds" to "2"),
+                a("volume", "level" to "{v=uyku_sesi}")))
         },
     )
 }

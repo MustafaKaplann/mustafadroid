@@ -12,6 +12,7 @@ import android.content.Context
 import android.content.Intent
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
+import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.RingtoneManager
 import android.net.Uri
@@ -250,6 +251,8 @@ class DeviceActions(private val context: Context) {
     private suspend fun sound(name: String, seconds: Long) {
         val type = when (name) { "alarm" -> RingtoneManager.TYPE_ALARM; "ringtone" -> RingtoneManager.TYPE_RINGTONE; else -> RingtoneManager.TYPE_NOTIFICATION }
         val r = RingtoneManager.getRingtone(context, RingtoneManager.getDefaultUri(type) ?: error("telefonda bu ses seçili değil")) ?: error("ses açılamadı")
+        // Belirtilmezse alarm sesi de zil kanalından çalar ve sessizdeki telefonda duyulmaz.
+        if (type == RingtoneManager.TYPE_ALARM) r.audioAttributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build()
         try {
             r.play()
             withTimeoutOrNull(seconds * 1000) { delay(300); while (r.isPlaying) delay(200) }

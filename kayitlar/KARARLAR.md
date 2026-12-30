@@ -80,3 +80,7 @@ Her karar: ne seçildi, neden, kim karar verdi. Değişen karar silinmez; yeni k
 ## K-017 · ML Kit eklenmeyecek (2026-12-30)
 - **Karar veren:** Mustafa.
 - **Karar:** Çevrimdışı yazı okuma için ML Kit indirilmeyecek. Resimden ve ekrandan yazı okuma, isteyen için kendi yapay zekâ anahtarıyla internetten çalışmaya devam eder. K-014 kapandı.
+
+## K-018 · Hazır makrolar (2026-12-30)
+- **Karar veren:** Sayı ve seçim Claude'da (Mustafa bıraktı).
+- **Karar:** 10 makro. Ölçü: günlük bir derdi çözsün, yeni kütüphane istemesin, telefonda kendiliğinden çalışmaya başlamasın. Uzun süreler telefon uyusa da kaçmasın diye kronometre tetikleyicisiyle sayılıyor (uyku zamanlayıcısı hariç; müzik çalarken telefon zaten uyanık).
