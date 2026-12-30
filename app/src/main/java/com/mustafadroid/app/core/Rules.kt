@@ -120,6 +120,7 @@ object Rules {
             "plugin" -> t["plugin"] == d("plugin") && t["state"] == d("state")
             "fingerprint" -> t["dir"] == d("dir")
             "clipboard" -> d("clip_text").contains(t["contains"].trim(), ignoreCase = true)
+            "voice_command" -> d("voice_text").contains(t["contains"].trim(), ignoreCase = true)
             "logcat" -> t["contains"] == d("contains")
             "overlay_click" -> t["what"] == d("what") && t["how"] == d("how")
             "share_text" -> d("shared_text").contains(t["contains"], ignoreCase = true)

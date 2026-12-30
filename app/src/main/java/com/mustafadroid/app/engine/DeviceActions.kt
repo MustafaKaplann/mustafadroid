@@ -180,7 +180,7 @@ class DeviceActions(private val context: Context) {
             "clear_notifications" -> watcher().clear(a["package"])
 
             "macro_state" -> Engine.changeState(a["macro"], a["state"])
-            else -> if (!manage.perform(a, setVar) && !phone.perform(a, event, setVar) && !screens.perform(a, fill, setVar) && !systems.perform(a, event, setVar) && !smart.perform(a, event, setVar)) error("bilinmeyen eylem")
+            else -> if (!manage.perform(a, setVar) && !phone.perform(a, event, setVar) && !screens.perform(a, fill, setVar) && !systems.perform(a, event, setVar) && !smart.perform(a, event, fill, setVar)) error("bilinmeyen eylem")
         }
     }
 

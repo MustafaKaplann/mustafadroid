@@ -47,7 +47,7 @@ class SmartActions(private val context: Context, private val device: DeviceActio
     private val perMinute = LoopGuard(limit = 10, windowMs = 60_000, resetOnBlock = false)
     private val perDay = LoopGuard(limit = 200, windowMs = 86_400_000, resetOnBlock = false)
 
-    suspend fun perform(a: Item, event: Event, setVar: (String, String) -> Unit): Boolean {
+    suspend fun perform(a: Item, event: Event, fill: (String) -> String, setVar: (String, String) -> Unit): Boolean {
         fun result(value: String) { if (a["var"].isNotBlank()) setVar(a["var"].trim(), value) }
         fun number(key: String, range: LongRange) = with(device) { a.number(key, range) }
         val on = a["state"] == "on"
@@ -71,6 +71,8 @@ class SmartActions(private val context: Context, private val device: DeviceActio
             }
             "voice_search" -> device.open(listOf(RecognizerIntent.ACTION_WEB_SEARCH, Intent.ACTION_VOICE_COMMAND).map(::Intent).firstOrNull { it.resolveActivity(context.packageManager) != null } ?: error("telefonda sesli arama yok"))
             "javascript" -> result(Script.run(context, a["script"], a["input"], Engine.store.vars.value, number("seconds", 1L..60L)))
+            "java" -> result(JavaRun.run(context, a["script"], a["input"], number("seconds", 1L..300L), a["thread"] == "main", fill, setVar))
+            "routine" -> Routines.run(context, a["name"].trim().ifEmpty { error("rutinin adı boş") }, a["mode"])
 
             "qr_read" -> {
                 val b = picture(a["uri"], 2000)

@@ -68,6 +68,9 @@
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
     <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
 
+    <uses-permission android:name="com.samsung.android.app.routines.permission.READ_ROUTINE_INFO" />
+    <uses-permission android:name="com.samsung.android.app.routines.permission.WRITE_ROUTINE_INFO" />
+
     <queries>
         <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent>
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
@@ -82,6 +85,8 @@
         <intent><action android:name="net.dinglisch.android.tasker.ACTION_EDIT_EVENT" /></intent>
         <!-- Android Auto bağlantı durumu -->
         <provider android:authorities="androidx.car.app.connection" />
+        <!-- Samsung rutinleri -->
+        <package android:name="com.samsung.android.app.routines" />
     </queries>
 
     <application
@@ -163,6 +168,17 @@
             </intent-filter>
         </activity>
 
+        <activity android:name=".engine.VoiceActivity" android:exported="true" android:enabled="false" android:theme="@android:style/Theme.NoDisplay"
+            android:excludeFromRecents="true" android:taskAffinity="">
+            <intent-filter>
+                <action android:name="com.google.android.gms.actions.SEARCH_ACTION" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
         <activity android:name=".engine.OpenFileActivity" android:exported="true" android:enabled="false" android:theme="@style/Theme.Prompt"
             android:excludeFromRecents="true" android:taskAffinity="">
             <intent-filter>

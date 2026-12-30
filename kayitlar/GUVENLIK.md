@@ -83,3 +83,11 @@ G-003 için SHA-256: `61c4a11e74ae8b812a066ab922297bcdf24d3cd44916dc87fc0d9791d0
 | G-045 | 2026-12-30 | Yapay zekâ asistanı telefonda makro çalıştırabilir (MCP) | yüksek | Önlem: yalnız eklenen makrolar araç olur, anahtar şart, yalnız yerel ağ, tarayıcıdan gelen istek reddedilir. Bağlantı şifresiz; aynı ağı dinleyen anahtarı görebilir |
 | G-046 | 2026-12-30 | Kullanıcının JavaScript kodu | orta | Önlem: ağ, dosya ve içerik erişimi kapalı, süre sınırlı, telefona erişemez |
 | G-047 | 2026-12-30 | Tasker/Locale eklentileri başka uygulamaların kodu | orta | Önlem: yalnız seçilen eklentiye gönderilir; gelen haberde durum yine o eklentiye sorulur. Eklentinin ne yaptığı denetlenemez |
+
+### 0.9.0 ile eklenenler
+
+| No | Tarih | Konu | Önem | Durum |
+|---|---|---|---|---|
+| G-048 | 2026-12-30 | Java kodu uygulamanın bütün izinleriyle çalışır | yüksek | Önlem: eylemde uyarı var; süre sınırlı; kodun içindeki sihirli metin doldurulmaz, dış metin yalnız `girdi` olarak gelir; dosyadan yüklenen makro kapalı eklenir. Kötü niyetli kod yine SMS okuyabilir, dosya silebilir; yalnız güvenilen kod yapıştırılmalı |
+| G-049 | 2026-12-30 | Asistan komutu ekranı dışarıya açık | orta | Önlem: yalnız kullanan makro varken etkin. O sırada telefondaki başka bir uygulama da aynı isteği gönderebilir; önemli işler bağlanmamalı |
+| G-050 | 2026-12-30 | Samsung rutin izinleri eklendi | düşük | Yalnız rutin listesini okumak ve elle başlatılan rutini çalıştırmak için kullanılır |

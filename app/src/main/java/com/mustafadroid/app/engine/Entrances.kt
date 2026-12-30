@@ -2,6 +2,7 @@ package com.mustafadroid.app.engine
 
 import android.app.Activity
 import android.app.PendingIntent
+import android.app.SearchManager
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.BroadcastReceiver
@@ -96,10 +97,20 @@ class ShareActivity : Activity() {
     }
 }
 
+/** Sesli asistanın "uygulamada ara / çal" isteği. */
+class VoiceActivity : Activity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val text = intent.getStringExtra(SearchManager.QUERY)?.trim()?.take(500)
+        if (!text.isNullOrEmpty()) { Engine.store.addLog("Asistan komutu: $text"); Engine.fire(Event("voice_command", mapOf("voice_text" to text))) }
+        finish()
+    }
+}
+
 object Entrances {
     fun update(c: Context) {
         for ((cls, type) in listOf("NfcActivity" to "nfc_tag", "ShareActivity" to "share_text", "AssistActivity" to "assistant", "MacroControls" to "power_menu",
-            "OpenFileActivity" to "file_opened", "ShareFileActivity" to "share_file", "LinkActivity" to "link_opened")) {
+            "OpenFileActivity" to "file_opened", "ShareFileActivity" to "share_file", "LinkActivity" to "link_opened", "VoiceActivity" to "voice_command")) {
             if (cls == "MacroControls" && Build.VERSION.SDK_INT < 30) continue
             val state = if (Engine.uses(type)) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
             val name = ComponentName(c, "com.mustafadroid.app.engine.$cls")

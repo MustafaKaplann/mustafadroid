@@ -165,3 +165,14 @@ Hepsi `C:\Users\Mustafa\mustafadroid-tools` altında; bilgisayardaki mevcut Node
 - **Kontroller:** 70/70 test, lint hatası yok, her parçanın kod karşılığı tarandı.
 - **Yapılmadı:** 0.8.0 cihazda çalıştırılmadı.
 - SHA-256 `0e942ad18865872505abc4961a65bf5f7b957305fd2d55324ef5bba06c5a1e7a`. Drive'daki `mustafadroid.apk` bu sürümle değiştirildi.
+
+### Sürüm 0.9.0 (05:59'de tamamlandı)
+- **Sayılar:** 120 tetikleyici, 211 eylem, 91 kısıt.
+- **Düzeltme:** 0.8.0 kaydında 11 özelliğe "yapılamayan" denmişti. MacroDroid'in kendi şeması okununca dördünün yazılabildiği görüldü ve bu sürümde eklendi. Kalan 7'si de imkânsız değil; saatte çalışan ayrı bir uygulama ve kütüphane indirme izni istiyor.
+- **Java kodu:** Kütüphanesiz, kendi yazdığımız yorumlayıcı. Değişken, koşul, döngü, metot, dizi, lambda, arayüzden isimsiz sınıf, try/catch ve Android sınıfları. Sınıf tanımlama ve soyut sınıftan türetme (örneğin BroadcastReceiver) yok. MacroDroid'in BeanShell'iyle birebir aynı değildir.
+- **Tam ekran kipi:** Yalnız Android 10 ve öncesinde çalışır; ayar Android 11'de kaldırıldı. Mustafa'nın telefonunda (Android 12) çalışmaz.
+- **Samsung rutini:** Belgesiz arayüz. Adlar ve alanlar MacroDroid'in Samsung'a yaptığı çağrılardan öğrenildi, kod kendimizin. Samsung yeni sürümlerde kapattı; Android 12'de çalışıp çalışmadığı denenmeli.
+- **Asistan sesli komutu:** Google'ın "uygulamada ara" ve "çal" istekleri dinlenir. MacroDroid'in şeması kendi asistan tetikleyicisinin çoğu yeni cihazda artık çalışmadığını yazıyor; bizimkinin çalıştığı da doğrulanmadı.
+- **Kontroller:** 77/77 test (7'si Java yorumlayıcısı için), lint hatası yok, her parçanın kod karşılığı tarandı.
+- **Yapılmadı:** 0.9.0 cihazda çalıştırılmadı.
+- SHA-256 `f6c1dc4b4e4b9f6a6174c8cb5a5a0d1d384d08c4a0f1145c3701e73c07c2d1db`. Drive'daki `mustafadroid.apk` bu sürümle değiştirildi.

@@ -177,7 +177,7 @@ class CoreTest {
             val up = t["op"] != "below"
             val level = t["level"].toLongOrNull() ?: 0
             val e = Event(d.type, t.params + mapOf("app_package" to "x", "bt_name" to "x", "var_name" to "x", "not_text" to "x", "sms_from" to "x", "sms_text" to "x",
-                "webhook_topic" to "x", "webhook_server" to "https://ntfy.sh", "webhook_text" to "x", "intent_action" to "x", "shared_text" to "x", "macro_id" to "x", "group_id" to t.id, "item_id" to t.id, "mode" to "x", "sms_to" to "x", "sms_port" to "x", "call_name" to "x", "setting_value" to "x", "clicked_text" to "x", "button" to "x", "file_name" to "x", "clip_text" to "x", "item_ids" to t.id, "previous" to "$level", "level" to if (d.type == "stopwatch") "$level" else "${if (up) level + 1 else level - 1}"))
+                "voice_text" to "x", "webhook_topic" to "x", "webhook_server" to "https://ntfy.sh", "webhook_text" to "x", "intent_action" to "x", "shared_text" to "x", "macro_id" to "x", "group_id" to t.id, "item_id" to t.id, "mode" to "x", "sms_to" to "x", "sms_port" to "x", "call_name" to "x", "setting_value" to "x", "clicked_text" to "x", "button" to "x", "file_name" to "x", "clip_text" to "x", "item_ids" to t.id, "previous" to "$level", "level" to if (d.type == "stopwatch") "$level" else "${if (up) level + 1 else level - 1}"))
             assertTrue(d.type, Rules.matches(t, e))
         }
         for (d in Catalog.all.filter { it.kind == Kind.CONSTRAINT }) {

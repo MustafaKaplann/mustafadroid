@@ -73,6 +73,10 @@ class SystemActions(private val context: Context, private val device: DeviceActi
                 s.press("back")
             }
             "secure_switch" -> secureSwitch(a["what"], on)
+            "immersive" -> {
+                if (Build.VERSION.SDK_INT >= 30) error("Android 11 ve sonrasında bu ayar yok")
+                write("global", "policy_control", if (a["mode"] == "off") null else "immersive.${a["mode"]}=*")
+            }
             "setting_write" -> write(a["table"], a["key"].trim(), a["value"].ifEmpty { null })
             "font_scale" -> { device.need(Access.WRITE_SETTINGS); Settings.System.putFloat(resolver, Settings.System.FONT_SCALE, number("level", 70L..200L) / 100f) }
             "a11y_set" -> {

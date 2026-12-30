@@ -22,7 +22,7 @@ object MagicText {
         "track_title" to "Çalan şarkı", "track_artist" to "Çalan sanatçı", "ip" to "Yeni IP adresi", "setting_value" to "Değişen sistem ayarının değeri",
         "weather_degrees" to "Hava sıcaklığı (°C)", "weather_state" to "Hava durumu", "weather_humidity" to "Nem (%)", "weather_wind" to "Rüzgâr (km/sa)",
         "clicked_text" to "Dokunulan öğenin yazısı", "toast_text" to "Kısa mesajın metni", "button" to "Kendi ekranımda basılan düğme", "clip_text" to "Panoya kopyalanan metin", "http_body" to "HTTP isteğinin gövdesi", "log_line" to "Sistem günlüğü satırı",
-        "webhook_text" to "İnternetten gelen mesaj", "webhook_title" to "İnternetten gelen mesajın başlığı",
+        "voice_text" to "Asistana söylenen", "webhook_text" to "İnternetten gelen mesaj", "webhook_title" to "İnternetten gelen mesajın başlığı",
         "bt_name" to "Bluetooth cihazının adı", "var_value" to "Değişen değişkenin yeni değeri",
     )
 

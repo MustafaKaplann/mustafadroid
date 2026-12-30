@@ -60,3 +60,9 @@ Her karar: ne seçildi, neden, kim karar verdi. Değişen karar silinmez; yeni k
 - **Karekod:** Kütüphane indirmemek için okuyucu kendimiz yazdık.
 - **İnternetten tetikleme:** Kendi sunucumuz veya hesap gerekmesin diye ntfy kullanıldı; adres değiştirilebilir, isteyen kendi sunucusunu yazar.
 - **Çevrimdışı yazı okuma (OCR):** Kütüphane indirmek gerekiyor; Mustafa'nın iznine bırakıldı.
+
+## K-014 · Kalan 7 özellik ve çevrimdışı yazı okuma (2026-12-30)
+- **Karar veren:** Mustafa'nın kararı bekleniyor.
+- **Saat özellikleri (7):** Ayrı saat uygulaması, `play-services-wearable` ve saat kütüphanelerinin indirilmesi, denemek için Wear OS saat gerekir.
+- **Çevrimdışı yazı okuma (OCR):** Kütüphane indirilmesi gerekir. O zamana kadar yazı okuma internetten, kullanıcının anahtarıyla çalışır.
+- **Java:** Kütüphane indirmemek için yorumlayıcı kendimiz yazdık (Claude, K-011 kapsamında).

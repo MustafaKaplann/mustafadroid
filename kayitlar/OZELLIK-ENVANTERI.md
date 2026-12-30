@@ -59,7 +59,7 @@ APK içindeki sınıf adlarından çıkarıldı (2026-12-22). Yalnızca isim lis
 - [x] FoldAngleTrigger
 - [x] GPSEnabledTrigger
 - [x] GeofenceTrigger
-- [ ] GoogleAssistantTrigger
+- [x] GoogleAssistantTrigger
 - [x] HeadphonesTrigger
 - [x] HomeButtonLongPressTrigger
 - [x] HotspotTrigger
@@ -267,12 +267,12 @@ APK içindeki sınıf adlarından çıkarıldı (2026-12-22). Yalnızca isim lis
 - [x] IfConditionAction
 - [ ] IfConfirmedThenAction
 - [x] ImageDescriptionAction
-- [ ] ImmersiveModeAction
+- [x] ImmersiveModeAction
 - [x] ImportMacrosAction
 - [x] InputKeyEventAction
 - [x] InvertColoursAction
 - [x] IterateDictionaryAction
-- [ ] JavaAction
+- [x] JavaAction
 - [x] JavaScriptAction
 - [x] JsonOutputAction
 - [x] JsonParseAction
@@ -325,7 +325,7 @@ APK içindeki sınıf adlarından çıkarıldı (2026-12-22). Yalnızca isim lis
 - [x] RejectCallAction
 - [x] RestoreNotificationsAction
 - [x] RewriteTextAction
-- [ ] SamsungRoutinesAction
+- [x] SamsungRoutinesAction
 - [ ] SayTimeAction
 - [x] ScreenOnAction
 - [x] SecureSettingsAction

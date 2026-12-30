@@ -1,34 +1,20 @@
 # Kalan özellikler
 
-MacroDroid 6.3.6 envanterinde karşılığı işaretlenmemiş satırların gruplanmış hâli (2026-12-30, 0.8.0 sonrası). Adlar APK'daki sınıf adlarıdır; bazıları aynı özelliğin birden çok parçasıdır. Gruplama sınıf adına bakılarak yapıldı, her biri tek tek denenmedi.
+MacroDroid 6.3.6 envanterinde karşılığı işaretlenmemiş satırların gruplanmış hâli (2026-12-30, 0.9.0 sonrası). Adlar APK'daki sınıf adlarıdır; bazıları aynı özelliğin birden çok parçasıdır. Gruplama sınıf adına bakılarak yapıldı, her biri tek tek denenmedi.
 
 | Grup | Tetikleyici | Eylem | Kısıt | Toplam |
 |---|---|---|---|---|
-| Yapay zekâ, çeviri ve betik | 0 | 1 | 0 | 1 |
-| Bilgisayardan bir kez izin veya Shizuku isteyenler | 0 | 1 | 0 | 1 |
-| Ek cihaz, başka uygulama veya sunucu isteyenler | 5 | 4 | 0 | 9 |
+| Ek cihaz, başka uygulama veya sunucu isteyenler | 4 | 3 | 0 | 7 |
 | Eklenmesi uygun olmayanlar | 2 | 5 | 2 | 9 |
 | Karşılığı zaten olanlar veya iç sınıflar | 3 | 11 | 0 | 14 |
-| **Toplam** | 10 | 22 | 2 | 34 |
-
-## Yapay zekâ, çeviri ve betik
-
-Bir yapay zekâ servisi veya büyük ek kütüphane ister; ücret ve gizlilik kararı gerekir.
-
-- **Eylem:** Java
-
-## Bilgisayardan bir kez izin veya Shizuku isteyenler
-
-Android normal uygulamaya kapatmış. USB ile bilgisayardan verilen izinle (ADB) ya da Shizuku uygulamasıyla denenebilir; her biri telefonda ayrıca sınanmalı.
-
-- **Eylem:** ImmersiveMode
+| **Toplam** | 9 | 19 | 2 | 30 |
 
 ## Ek cihaz, başka uygulama veya sunucu isteyenler
 
-Akıllı saat, Android Auto, Spotify, Tasker eklentileri, Samsung Rutinler, katlanır ekran, iş profili ya da internetten tetikleme için bizim sunucumuz gerekir.
+Hepsi saatte çalışan ayrı bir uygulama ister. Telefonla resmî haberleşme yolu Google'ın `play-services-wearable` kütüphanesidir; iki uygulamanın kimliği ve imzası aynı olmalıdır. İndirme izni ve denemek için Wear OS saat gerekir (K-014).
 
-- **Tetikleyici:** AndroidWear, WearOSComplicationClick, WearOsActivity, WearOsFallDetected, GoogleAssistant
-- **Eylem:** AndroidWear, WearOsComplication, WearOsDashboard, SamsungRoutines
+- **Tetikleyici:** AndroidWear, WearOSComplicationClick, WearOsActivity, WearOsFallDetected
+- **Eylem:** AndroidWear, WearOsComplication, WearOsDashboard
 
 ## Eklenmesi uygun olmayanlar
 

@@ -22,6 +22,8 @@ internal fun Catalog.smartTriggers(): List<Def> {
         trigger("dock", "Dok veya yuva", extra, onOff("Takılınca", "Çıkarılınca")),
         trigger("work_profile", "İş profili", extra, onOff("Açılınca", "Duraklatılınca"), hint = "Yaklaşık 20 saniyede fark edilir."),
         trigger("watch", "Akıllı saat (Bluetooth)", extra, onOff("Bağlanınca", "Kopunca"), access = Access.BLUETOOTH, hint = "Telefonla eşleşmiş ve kendini saat olarak tanıtan cihazlar. Yaklaşık 20 saniyede fark edilir."),
+        trigger("voice_command", "Asistan sesli komutu", extra, text("contains", "Söylenen şunu içersin (boş: hepsi)", required = false),
+            hint = "Google Asistan'a \"Mustafa Droid'de ışıkları kapat ara\" veya \"Mustafa Droid'de ışıkları kapat çal\" gibi söylenir. Asistanın bunu uygulamaya iletmesi telefona, dile ve sürüme bağlıdır; Gemini'ye geçmiş telefonlarda büyük ihtimalle çalışmaz. Kapatma gibi önemli işleri bağlama. Söylenen: {voice_text}."),
         trigger("fingerprint", "Parmak izi okuyucuda kaydırınca", extra, Field("dir", "Yön", FieldKind.CHOICE, "down", listOf("down" to "Aşağı", "up" to "Yukarı", "left" to "Sola", "right" to "Sağa")), access = Access.ACCESSIBILITY,
             hint = "Yalnız okuyucusu kaydırmayı algılayan telefonlarda (çoğunlukla arkadaki okuyucu) çalışır. Güncellemeden sonra erişilebilirlik iznini kapatıp açman gerekebilir."),
     )
@@ -44,6 +46,9 @@ internal fun Catalog.smartActions(): List<Def> {
         action("voice_search", "Sesli aramayı aç", ai, access = overlay),
         action("javascript", "JavaScript çalıştır", "Akış", text("script", "Kod. Sonucu return ile ver, ör. return girdi.length"), text("input", "Koda verilecek metin (kodda: girdi)", required = false), number("seconds", "En çok kaç saniye", "5", 1L..60L), variable(required = false),
             hint = "Kod internete, dosyalara ve telefona erişemez. Değişkenlerin v.ad olarak gelir; kodun içinde {…} doldurulmaz."),
+        action("java", "Java kodu çalıştır", "Akış", text("script", "Kod. Sonucu return ile ver, ör. return Build.MODEL;"), text("input", "Koda verilecek metin (kodda: girdi)", required = false), number("seconds", "En çok kaç saniye", "10", 1L..300L),
+            Field("thread", "Nerede çalışsın", FieldKind.CHOICE, "back", listOf("back" to "Arka planda", "main" to "Ana iş parçacığında (en çok 3 saniye)")), variable(required = false),
+            hint = "Kod, uygulamanın bütün izinleriyle çalışır: SMS okuyabilir, dosya silebilir. Yalnız anladığın kodu yapıştır. Hazır adlar: context, girdi, accessibility, log(…), getVar(ad), setVar(ad, değer), fill(\"{battery}\"). Java'nın büyük bölümü anlaşılır; sınıf tanımlama ve soyut sınıftan türetme yoktur. Kodun içinde {…} doldurulmaz."),
 
         action("qr_read", "Karekodu oku", screen, text("uri", PICTURE, required = false), variable(), hint = "Telefonda çözülür, hiçbir yere gönderilmez. Ekranı okumak için erişilebilirlik izni ve Android 11 gerekir. Kod bulunamazsa sonuç boş kalır."),
         action("edge_light", "Kenar ışığı", screen, light, number("width", "Kalınlık", "8", 2L..40L), number("seconds", "Kaç saniye (0: kapatılana kadar)", "5", 0L..86_400L), access = overlay),
@@ -56,6 +61,8 @@ internal fun Catalog.smartActions(): List<Def> {
         action("notify_ask", "Bildirimle sor (saatte de görünür)", extra, text("title", "Başlık", required = false), text("text", "Soru"), text("options", "Düğmeler, virgülle, en çok 3", default = "Evet, Hayır", required = false),
             Field("reply", "Yazarak veya konuşarak yanıt", FieldKind.CHOICE, "no", listOf("no" to "Olmasın", "yes" to "Olsun")), number("seconds", "En çok kaç saniye beklesin", "300", 5L..3600L), variable(),
             hint = "Bağlı akıllı saat telefonun bildirimlerini gösteriyorsa saatten de yanıtlanır. Yanıt gelmezse sonuç boş kalır."),
+        action("routine", "Samsung rutini", extra, text("name", "Rutinin adı (elle başlatılan)"), Field("mode", "Ne yapsın", FieldKind.CHOICE, "start", listOf("start" to "Başlat", "stop" to "Bitir", "toggle" to "Çalışıyorsa bitir, değilse başlat")),
+            hint = "Yalnız Samsung telefonlarda. Samsung bu yolu yeni sürümlerinde kapattı; olmazsa \"Uygulama kısayolu çalıştır\" eyleminden rutinin kısayolunu seç."),
         action("car_mode", "Araba modu", extra, onOff("Aç", "Kapat")),
         action("led", "Bildirim ışığı (LED)", extra, onOff("Aç", "Kapat"), access = listOf(Access.HELPER), hint = "Yalnız bildirim LED'i olan telefonlarda işe yarar. Bilgisayar yardımcısı çalışmalı."),
     )
